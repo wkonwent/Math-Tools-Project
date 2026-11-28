@@ -282,7 +282,7 @@ lizard_pred <- data.frame(
   repro                   = factor(lizard$Mode.of.reproduction),
   forage                  = factor(lizard$Foraging.Mode),
   habitat                 = as.character(lizard$Prefered.Habitat.Type),
-  abs_latitude            = lizard$abs_latitude,
+  abs_latitude            = abs(lizard$Latitude),
   temp_seasonality        = lizard$temp_seasonality,
   precip_seasonality      = lizard$precip_seasonality,
   mean_annual_temperature = lizard$mean_annual_temperature,
@@ -300,9 +300,9 @@ lizard_merged <- lizard_pred %>%
 
 # Removing NA
 # so all models are fitted and compared on exactly the same data
-dat_mod <- droplevels(na.omit(lizard_merged)) 
-nrow(dat_mod)                      # number of rows used
-length(unique(dat_mod$Species))    # number of species
+data_mod <- droplevels(na.omit(lizard_merged)) 
+nrow(data_mod)                      # number of rows used
+length(unique(data_mod$Species))    # number of species
 
 
 ```
@@ -311,6 +311,8 @@ length(unique(dat_mod$Species))    # number of species
 # Results
 
 Results
+
+
 
 # Discussion
 
