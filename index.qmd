@@ -56,7 +56,6 @@ packages_required <- c(
   # Add specific packages here
   "tidyverse", 
   "gt",
-  "ggplot",
   "corrplot", #for correlation plots
   "rsample", #everything from here down for random forest
   "rpart",
@@ -83,7 +82,6 @@ install.packages(
 # Load packages
 library(tidyverse)
 library(gt)
-library(ggplot2)
 library(corrplot)
 library(rsample)
 library(rpart)
@@ -181,7 +179,6 @@ Distribution was derived from latitude of the population, with tropical designat
 Latitudes above and below these limits were considered temperate.
 In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020.
 Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
-\>\>\>\>\>\>\> 2f7d067b67eb8d2b7083e42dd47a57e164f43f78
 
 ## Analyses
 
@@ -473,6 +470,8 @@ lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(l
 summary(lm_size_eco)
 
 ```
+
+Random forest
 
 ```{r random forest}
 #|   include: false
