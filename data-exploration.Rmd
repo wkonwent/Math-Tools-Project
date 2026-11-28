@@ -79,6 +79,7 @@ Let's add climate data from CHELSA, particularly annual precip, precip seasonali
 
 #can read in new lizard-working from curro, that includes lizard-climate and things he's added
 lizard <- read.csv("data/working/lizard-climate.csv")
+#lizard_working <- read.csv("data/working/lizard_working.csv")
 
 #check new variable
 str(lizard)
@@ -117,6 +118,7 @@ ggplot(lizard, aes(x = Distribution,
 
 ```
 
+
 ```{r removing unecessary columns}
 ##let's look at how the variables correlate to see if we can cut some.
 
@@ -131,6 +133,14 @@ lizard %>%
 #let's cut the columns we tagged
 lizard %>% 
   select(-fid, -SD.Female.adult.weight..g., -Sample.Size.Female.adult.weight, -SD.F.SVL.adults..mm., -Sample.size.Mean.F.SVL.adults, -Sample.size.Clutch.Size., -Clutches.per.year, -F.SVL.at.maturity..mm., -RCM) -> lizard
+
+#and look again at out corrplot to see more clearly
+lizard %>% 
+  select_if(is.numeric) %>% #select just the quantitative variables
+  cor(use = "complete.obs") %>% #this let's us get around NAs
+  corrplot() #and plot
+
+#mean female SVL and average weight are highly correlated, but I think we should keep both because they are measured in different ways and could be useful if our point is assessing methodologies
 ```
 
 ##Exploratory statistics
@@ -280,14 +290,20 @@ On second thought, random forest to predict family is maybe not as useful, since
 ```{r random forest Mean.Clutch.Size}
 #random forest can't deal with NAs. so I really think we should run two version of this code, one with all the variables of interest, and one without the ones with a bunch of NAs
 
+#also, based on Meiri 2020, there are 4 families with fixed clutch sizes of 1 or 2. so maybe we remove those?
+
 #let's divide our df into env and ecological variables
 #environmental
-environmental_vars <- c("mean_annual_temperature", "annual_precip", "precip_seasonality", "temp_seasonality","Latitude", "bioregion")
+environmental_vars <- c("mean_annual_temperature", "annual_precip", "precip_seasonality", "temp_seasonality","Latitude", "Distribution", "bioregion")
+
+#environmental_vars <- c("mean_annual_temperature", "annual_precip", "precip_seasonality", "temp_seasonality","Abs.Latitude",  "bioregion")
 
 #ecological_all
-ecological_all_vars <- c("Average.Female.adult.weight..g.","Mean.F.SVL.adults..mm.","Offspring.SVL..mm.", "Mode.of.reproduction", "Clutch.Frequency", "Foraging.Mode", "Distribution", "Prefered.Habitat.Type")
+ecological_all_vars <- c("Family","Average.Female.adult.weight..g.","Mean.F.SVL.adults..mm.","Offspring.SVL..mm.", "Mode.of.reproduction", "Clutch.Frequency", "Foraging.Mode", "Prefered.Habitat.Type")
 
-ecological_filt_vars <- c("Mean.F.SVL.adults..mm.", "Mode.of.reproduction", "Clutch.Frequency", "Foraging.Mode", "Distribution", "Prefered.Habitat.Type")
+#ecological_all_vars <- c("Mean.F.SVL.adults..mm.", "Mode.of.reproduction", "Foraging.Mode", "Prefered.Habitat.Type")
+
+ecological_filt_vars <- c("Mean.F.SVL.adults..mm.", "Mode.of.reproduction", "Clutch.Frequency", "Foraging.Mode", "Prefered.Habitat.Type")
 
 #all variables
 all_vars <- c(environmental_vars, ecological_all_vars)
@@ -324,15 +340,17 @@ all_filt_clean <- lizard %>%
   select(Mean.Clutch.Size, all_of(all_filt_vars)) %>%
   drop_na()
 
-#now we'll split into our training and testing sets, being careful to make sure that the species are spread evenly between the two groups
+#now we'll split into our training and testing sets, being careful to make sure that the species are spread evenly between the two groups. to do that, we won't do an initial_split, cause it cant handle the stratification by species (there are some species with just 1 observation)
 set.seed(123)
 
-lizard_noNA <- lizard %>%
-  drop_na()
+split_clutch <- group_initial_split(
+  lizard_mcs_clean,
+  group = Species,
+  prop = 0.75)
 
-split_clutch <- initial_split(lizard_noNA, prop = 0.75, strata = "Mean.Clutch.Size") #this allows us 
+train_clutch <- training(split_clutch)
+test_clutch <- testing(split_clutch)
 
-###need to think about what to do about repeat species eeeee
 
 #tune the forest
 params_CV <- trainControl(method = "cv", verboseIter = FALSE, number = 10)
@@ -340,12 +358,6 @@ params_CV <- trainControl(method = "cv", verboseIter = FALSE, number = 10)
 
 
 ```{r rf Model1 - environmental}
-
-#to split our dataset into training and testing datasets
-train_clutch <- analysis(split_clutch)
-test_clutch <- assessment(split_clutch)
-
-
 #random forest environmental all variables
 randomForest(
   reformulate(environmental_vars, response = "Mean.Clutch.Size"),
@@ -544,7 +556,7 @@ caret::postResample(
   obs = test_all$Mean.Clutch.Size) -> metrics_all
 ```
 
-```{r rf Model 4 all variables (filtered)}
+```{r rf Model 5 all variables (filtered)}
 # First, remove NAs from the variables used in this model
 train_all_filt <- train_clutch %>%
   select(Mean.Clutch.Size, all_of(all_filt_vars)) %>%
@@ -599,6 +611,7 @@ caret::postResample(
 
 ```
 
+
 ```{r comparing random forests}
 #ok, time to compare!
 model_comparison <- rbind(
@@ -610,10 +623,336 @@ model_comparison <- rbind(
 
 model_comparison
 
-# Lowest RMSE first
-model_comparison[order(model_comparison[, "RMSE"]), ]
-
 # Highest R-squared first
 model_comparison[order(-model_comparison[, "Rsquared"]), ]
 
 ```
+##Results
+
+I'm worried that these results are skewed by not having the same test set for everything gonna run another round of everything to check. 
+
+```{r comparing most valuable variables}
+# Ecological-all model
+importance_eco <- importance(rf_eco_all) %>%
+  as.data.frame() %>%
+  tibble::rownames_to_column("Variable") %>%
+  select(Variable, `%IncMSE`) %>%
+  rename(Eco_IncMSE = `%IncMSE`)
+
+
+# Combined-all model
+importance_combined <- importance(rf_all) %>%
+  as.data.frame() %>%
+  tibble::rownames_to_column("Variable") %>%
+  select(Variable, `%IncMSE`) %>%
+  rename(Combined_IncMSE = `%IncMSE`)
+
+
+# Compare variable importance
+importance_comparison <- full_join(
+  importance_eco,
+  importance_combined,
+  by = "Variable") %>%
+  arrange(desc(Combined_IncMSE))
+
+# View results
+importance_comparison
+
+##Plot it
+
+importance_long <- importance_comparison %>%
+  pivot_longer(
+    cols = c(Eco_IncMSE, Combined_IncMSE),
+    names_to = "Model",
+    values_to = "Importance")
+
+ggplot(importance_long, aes(
+  x = reorder(Variable, Importance),
+  y = Importance,
+  fill = Model)) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  labs(
+    x = "Predictor",
+    y = "%IncMSE",
+    title = "Variable importance: Ecological vs Combined models",
+    fill = "Model") +
+  theme_classic()
+
+```
+
+```{r lizard comparison}
+
+# Keep observations with complete data across all predictors
+lizard_comparison <- lizard %>%
+  select(
+    Species,
+    Mean.Clutch.Size,
+    all_of(all_vars)) %>%
+  drop_na()
+
+# Split by species
+set.seed(123)
+
+split_comparison <- group_initial_split(
+  lizard_comparison,
+  group = Species,
+  prop = 0.75)
+
+train_comparison <- training(split_comparison)
+test_comparison <- testing(split_comparison)
+
+##Model 1
+# Random Forest: environmental variables
+randomForest(
+  reformulate(environmental_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  ntree = 500,
+  importance = TRUE) -> rf_env
+
+# Predictions
+rf_env_predictions <- predict(
+  rf_env,
+  newdata = test_comparison)
+
+# Model performance
+caret::postResample(
+  pred = rf_env_predictions,
+  obs = test_comparison$Mean.Clutch.Size)
+
+# Variable importance
+varImpPlot(rf_env)
+
+# Tune mtry
+caret::train(
+  reformulate(environmental_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(environmental_vars)),
+  ntree = 500
+) -> clutch_environment
+
+clutch_environment
+plot(clutch_environment)
+
+# Predictions from tuned model
+M1_predictions <- predict(
+  clutch_environment,
+  newdata = test_comparison)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M1_predictions,
+  obs = test_comparison$Mean.Clutch.Size) -> metrics_env
+
+
+## Model 2
+
+# Random Forest: all ecological variables
+randomForest(
+  reformulate(ecological_all_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  ntree = 500,
+  importance = TRUE) -> rf_eco_all
+
+# Predictions
+rf_eco_all_predictions <- predict(
+  rf_eco_all,
+  newdata = test_comparison)
+
+# Model performance
+caret::postResample(
+  pred = rf_eco_all_predictions,
+  obs = test_comparison$Mean.Clutch.Size)
+
+# Variable importance
+varImpPlot(rf_eco_all)
+
+# Tune mtry
+caret::train(
+  reformulate(ecological_all_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(ecological_all_vars)),
+  ntree = 500) -> clutch_ecological
+
+clutch_ecological
+plot(clutch_ecological)
+
+# Predictions from tuned model
+M2_predictions <- predict(
+  clutch_ecological,
+  newdata = test_comparison
+)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M2_predictions,
+  obs = test_comparison$Mean.Clutch.Size) -> metrics_eco_all
+
+#Model 3
+
+# Random Forest: filtered ecological variables
+randomForest(
+  reformulate(ecological_filt_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  ntree = 500,
+  importance = TRUE) -> rf_eco_filt
+
+# Predictions
+rf_eco_filt_predictions <- predict(
+  rf_eco_filt,
+  newdata = test_comparison)
+
+# Model performance
+caret::postResample(
+  pred = rf_eco_filt_predictions,
+  obs = test_comparison$Mean.Clutch.Size)
+
+# Variable importance
+varImpPlot(rf_eco_filt)
+
+# Tune mtry
+caret::train(
+  reformulate(ecological_filt_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(ecological_filt_vars)),
+  ntree = 500
+) -> clutch_ecological_filt
+
+clutch_ecological_filt
+plot(clutch_ecological_filt)
+
+# Predictions from tuned model
+M3_predictions <- predict(
+  clutch_ecological_filt,
+  newdata = test_comparison
+)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M3_predictions,
+  obs = test_comparison$Mean.Clutch.Size
+) -> metrics_eco_filt
+
+##model 4
+
+# Random Forest: all variables
+randomForest(
+  reformulate(all_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  ntree = 500,
+  importance = TRUE
+) -> rf_all
+
+# Predictions
+rf_all_predictions <- predict(
+  rf_all,
+  newdata = test_comparison
+)
+
+# Model performance
+caret::postResample(
+  pred = rf_all_predictions,
+  obs = test_comparison$Mean.Clutch.Size
+)
+
+# Variable importance
+varImpPlot(rf_all)
+
+# Tune mtry
+caret::train(
+  reformulate(all_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(all_vars)),
+  ntree = 500
+) -> clutch_all
+
+clutch_all
+plot(clutch_all)
+
+# Predictions from tuned model
+M4_predictions <- predict(
+  clutch_all,
+  newdata = test_comparison
+)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M4_predictions,
+  obs = test_comparison$Mean.Clutch.Size
+) -> metrics_all
+
+##Model 5
+# Random Forest: filtered combined variables
+randomForest(
+  reformulate(all_filt_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  ntree = 500,
+  importance = TRUE
+) -> rf_all_filt
+
+# Predictions
+rf_all_filt_predictions <- predict(
+  rf_all_filt,
+  newdata = test_comparison
+)
+
+# Model performance
+caret::postResample(
+  pred = rf_all_filt_predictions,
+  obs = test_comparison$Mean.Clutch.Size
+)
+
+# Variable importance
+varImpPlot(rf_all_filt)
+
+# Tune mtry
+caret::train(
+  reformulate(all_filt_vars, response = "Mean.Clutch.Size"),
+  data = train_comparison,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(all_filt_vars)),
+  ntree = 500
+) -> clutch_all_filt
+
+clutch_all_filt
+plot(clutch_all_filt)
+
+# Predictions from tuned model
+M5_predictions <- predict(
+  clutch_all_filt,
+  newdata = test_comparison
+)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M5_predictions,
+  obs = test_comparison$Mean.Clutch.Size
+) -> metrics_all_filt
+
+##Comparison
+model_comparison <- rbind(
+  Environmental = metrics_env,
+  Ecological_all = metrics_eco_all,
+  Ecological_filtered = metrics_eco_filt,
+  Combined_all = metrics_all,
+  Combined_filtered = metrics_all_filt
+)
+
+model_comparison
+
+```
+

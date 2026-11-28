@@ -309,6 +309,14 @@ lizard_pred <- data.frame(
 )
 
 # Merging habitat categories
+lizard <- lizard %>%
+  mutate(
+    Habitat = case_when(
+      Prefered.Habitat.Type %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
+      Prefered.Habitat.Type %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",
+      TRUE ~ NA_character_
+    )
+  )
 
 # Merging family categories
 
@@ -322,6 +330,8 @@ length(unique(dat$Species))    # number of species
 eco <- 
 
 ```
+
+\<\<\<\<\<\<\< HEAD
 
 ```{r random forest}
 #| include: false
