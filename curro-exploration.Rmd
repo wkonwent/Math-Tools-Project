@@ -294,9 +294,9 @@ length(unique(dat$Species))    # number of species
 # ---------------------------------------------------------------------
 # 2. Look at the response
 # ---------------------------------------------------------------------
-summary(dat$clutch)
-hist(dat$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
-tail(sort(dat$clutch))         # check the largest values (max is around 43)
+summary(data_mod$clutch)
+hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
+tail(sort(data_mod$clutch))         # check the largest values (max is around 43)
 
 # Clutch size here is a mean (many non-integer values), always positive and
 # right-skewed -> Gamma family with a log link 
@@ -311,16 +311,16 @@ formulas <- list(
   size_eco          = clutch ~ log_svl + repro + forage + habitat,
   size_eco_lat      = clutch ~ log_svl + repro + forage + habitat + abs_latitude,
   size_eco_clim     = clutch ~ log_svl + repro + forage + habitat +
-                     temp_seasonality + precip_seasonality +
-                     mean_annual_temperature,
+                     temp_season + precip_seasony +
+                     mean_annual_temp,
   size_lat_x_hab    = clutch ~ log_svl + repro + forage + habitat +
                      abs_latitude * habitat,
   size_fam          = clutch ~ log_svl + Family,
   size_fam_eco      = clutch ~ log_svl + Family + repro + forage + habitat,
   size_fam_eco_lat  = clutch ~ log_svl + Family + repro + forage + habitat + abs_latitude,
   size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat +
-                     temp_seasonality + precip_seasonality +
-                     mean_annual_temperature
+                     temp_season + precip_season +
+                     mean_annual_temp
   
 )
 
@@ -334,7 +334,7 @@ formulas <- list(
 # ---------------------------------------------------------------------
 
 set.seed(123)
-folds <- group_vfold_cv(dat, group = Species, v = 10)
+folds <- group_vfold_cv(data_mod, group = Species, v = 10)
 
 
 results <- data.frame()
@@ -347,23 +347,23 @@ for (model_name in names(formulas)) {
     fit  <- glm(formulas[[model_name]], family = Gamma(link = "log"),
                 data = analysis(s))
     test <- assessment(s)
-    data.frame(row  = as.integer(s, data = "assessment"),   # row numbers in dat
+    data.frame(row  = as.integer(s, data = "assessment"),   # row numbers in data_mod
                pred = predict(fit, newdata = test, type = "response"))
   })
   pred_df <- do.call(rbind, pred_list)
 
   # Put the predictions back in the original row order
-  pred <- rep(NA, nrow(dat))
+  pred <- rep(NA, nrow(data_mod))
   pred[pred_df$row] <- pred_df$pred
   cv_preds[[model_name]] <- pred
 
-  fit_all <- glm(formulas[[model_name]], family = Gamma(link = "log"), data = dat)
+  fit_all <- glm(formulas[[model_name]], family = Gamma(link = "log"), data = data_mod)
 
   results <- rbind(results, data.frame(
     model = model_name,                        
-    MAE   = mean(abs(dat$clutch - pred)),          # average error in eggs/young
-    RMSE  = sqrt(mean((dat$clutch - pred)^2)),     # penalises big errors more
-    R2    = cor(dat$clutch, pred)^2                # predicted vs observed
+    MAE   = mean(abs(data_mod$clutch - pred)),          # average error in eggs/young
+    RMSE  = sqrt(mean((data_mod$clutch - pred)^2)),     # penalises big errors more
+    R2    = cor(data_mod$clutch, pred)^2                # predicted vs observed
   ))
 }
 
@@ -393,7 +393,7 @@ mae_null - mae_best_nofam                     # absolute improvement (in eggs/yo
 (mae_null - mae_best_nofam) / mae_null * 100  # improvement as a percentage
 
 # Predicted (cross-validated) vs observed clutch size
-plot(dat$clutch, cv_preds[[best_name]],
+plot(data_mod$clutch, cv_preds[[best_name]],
      xlab = "Observed clutch size", ylab = "Predicted clutch size",
      main = paste("Cross-validated predictions:", best_name))
 abline(0, 1, col = "red")   # perfect predictions fall on this line
@@ -401,11 +401,11 @@ abline(0, 1, col = "red")   # perfect predictions fall on this line
 # ---------------------------------------------------------------------
 # 5. Final model: fit on all the data and interpret it
 # ---------------------------------------------------------------------
-final <- glm(formulas[[best_name]], family = Gamma(link = "log"), data = dat)
+final <- glm(formulas[[best_name]], family = Gamma(link = "log"), data = data_mod)
 summary(final)
 
 # Fit all candidate models on the same data
-fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = dat)
+fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = data_mod)
 
 # Does each step improve the fit? 
 anova(fits$null,       fits$size,       test = "F")    # adding body size 
@@ -416,7 +416,7 @@ anova(fits$size_eco,   fits$size_eco_clim, test = "F") # adding climate
 anova(fits$size_eco,   fits$size_fam_eco,  test = "F") # adding family
 
 
-lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(link = "log"), data = dat)
+lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(link = "log"), data = data_mod)
 summary(lm_size_eco)
 ```
 
@@ -432,6 +432,203 @@ barplot(res$MAE, names.arg = res$model, horiz = TRUE, las = 1,
         main = "Model comparison")
 abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model error
 
+```
+
+
+
+```{r}
+
+
+# Only use predictors you can get from a live female or from her location.
+# (Offspring SVL and clutch frequency are left out on purpose: they usually
+# need invasive methods.)
+# Short names make the models easier to read
+lizard_pred <- data.frame(
+  Species                 = lizard$Species,
+  clutch                  = lizard$Mean.Clutch.Size,
+  log_svl                 = log(lizard$Mean.F.SVL.adults..mm.),   # female body size
+  repro                   = factor(lizard$Mode.of.reproduction),
+  forage                  = factor(lizard$Foraging.Mode),
+  habitat                 = as.character(lizard$Prefered.Habitat.Type),
+  abs_latitude            = abs(lizard$Latitude),
+  temp_season             = lizard$temp_seasonality,
+  precip_season           = lizard$precip_seasonality,
+  annual_precip           = lizard$annual_precip,
+  mean_annual_temp        = lizard$mean_annual_temperature,
+  Family                  = lizard$Family
+)
+
+# Merging habitat categories
+lizard_merged <- lizard_pred %>%
+  mutate(
+    habitat = case_when(
+      habitat %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
+      habitat %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",
+    )
+  )
+
+# Removing NA
+# so all models are fitted and compared on exactly the same data
+data_mod <- droplevels(na.omit(lizard_merged)) 
+nrow(data_mod)                      # number of rows used
+length(unique(data_mod$Species))    # number of species
+
+
+# =====================================================================
+# Predicting clutch size: Gamma GLMs and mixed models (Family as a
+# random effect), compared with species-grouped cross-validation.
+# Packages: rsample (splits) and lme4 (random effects).
+# I could not run R here, so run it section by section.
+# =====================================================================
+library(rsample)   # install.packages("rsample") if needed
+library(lme4)      # install.packages("lme4") if needed
+
+
+# ---------------------------------------------------------------------
+# 1. Two helper functions
+#    They let the same code fit and predict BOTH kinds of model:
+#    - formulas without "|"            -> normal GLM       (glm)
+#    - formulas with (1 | Family)      -> mixed model      (glmer)
+# ---------------------------------------------------------------------
+fit_model <- function(formula, data) {
+  if (length(findbars(formula)) > 0) {          # does the formula have a random effect?
+    glmer(formula, family = Gamma(link = "log"), data = data)
+  } else {
+    glm(formula, family = Gamma(link = "log"), data = data)
+  }
+}
+
+predict_model <- function(fit, newdata) {
+  if (inherits(fit, "merMod")) {
+    # allow.new.levels = TRUE: a family not seen in training gets the
+    # average family effect instead of an error
+    predict(fit, newdata = newdata, type = "response", allow.new.levels = TRUE)
+  } else {
+    predict(fit, newdata = newdata, type = "response")
+  }
+}
+
+# ---------------------------------------------------------------------
+# 2. Candidate models
+#    Family is NOT merged anymore, so it enters as a RANDOM effect:
+#    (1 | Family) = "each family has its own baseline clutch size, drawn
+#    from one common distribution". (A fixed Family term would fail in the
+#    cross-validation whenever a family only appears in the test fold.)
+# ---------------------------------------------------------------------
+formulas <- list(
+  # --- Models without family (normal GLMs) ---
+  null           = clutch ~ 1,
+  size           = clutch ~ log_svl,
+  size_eco       = clutch ~ log_svl + repro + forage + habitat,
+  size_eco_lat   = clutch ~ log_svl + repro + forage + habitat + abs_latitude,
+  size_eco_clim  = clutch ~ log_svl + repro + forage + habitat +
+                     temp_season + precip_season + annual_precip +
+                     mean_annual_temp,
+
+  # --- Models with family as a random effect (mixed models) ---
+  size_fam         = clutch ~ log_svl + (1 | Family),
+  size_fam_eco     = clutch ~ log_svl + repro + forage + habitat +
+                       (1 | Family),
+  size_fam_eco_lat = clutch ~ log_svl + repro + forage + habitat +
+                       abs_latitude + (1 | Family),
+  size_fam_eco_clim = clutch ~ log_svl + repro + forage + habitat +
+                       temp_season + precip_season + annual_precip+
+                       mean_annual_temp + (1 | Family)
+)
+
+# ---------------------------------------------------------------------
+# 3. Cross-validation, folds made by SPECIES
+#    The model is fitted with 90% of the species and predicts the other 10%,
+#    which it has never seen. Repeated 10 times, so every row gets a
+#    prediction from a model that did not include its species.
+# ---------------------------------------------------------------------
+set.seed(123)
+folds <- group_vfold_cv(data_mod, group = Species, v = 10)
+
+# For one formula: returns one cross-validated prediction per row of data_mod
+cv_predict <- function(formula, data, folds) {
+  pred <- rep(NA, nrow(data))
+  for (s in folds$splits) {
+    fit  <- fit_model(formula, analysis(s))               # fit on training part
+    rows <- as.integer(s, data = "assessment")            # row numbers of the test part
+    pred[rows] <- predict_model(fit, assessment(s))       # predict the test part
+  }
+  pred
+}
+
+# Run it for every model (this can take a while: mixed models are slower).
+# Warnings such as "singular fit" or "failed to converge" are common with
+# random effects; check that the MAE of that model still looks reasonable.
+cv_preds <- lapply(formulas, cv_predict, data = data_mod, folds = folds)
+
+# ---------------------------------------------------------------------
+# 4. Scores for each model
+# ---------------------------------------------------------------------
+score <- function(pred, obs) {
+  c(MAE  = mean(abs(obs - pred)),         # average error in eggs/young
+    RMSE = sqrt(mean((obs - pred)^2)),    # penalises big errors more
+    R2   = cor(obs, pred)^2)              # predicted vs observed
+}
+
+results <- data.frame(
+  model = names(cv_preds),
+  do.call(rbind, lapply(cv_preds, score, obs = data_mod$clutch)),
+  row.names = NULL
+)
+results[order(results$MAE), ]
+
+# Best model (lowest MAE) and best model without family
+best_name  <- results$model[which.min(results$MAE)]
+
+no_fam     <- results[!grepl("fam", results$model) & results$model != "null", ]
+best_nofam <- no_fam$model[which.min(no_fam$MAE)]
+
+best_name
+best_nofam
+
+# Improvement over the null model
+improvement <- function(model) {
+  mae_null  <- results$MAE[results$model == "null"]
+  mae_model <- results$MAE[results$model == model]
+  c(MAE_null     = mae_null,
+    MAE_model    = mae_model,
+    fewer_eggs   = mae_null - mae_model,
+    percent_less = (mae_null - mae_model) / mae_null * 100)
+}
+improvement(best_name)
+improvement(best_nofam)
+
+# Cross-validated predictions vs observed values
+plot(data_mod$clutch, cv_preds[[best_name]],
+     xlab = "Observed clutch size", ylab = "Predicted clutch size",
+     main = paste("Cross-validated predictions:", best_name))
+abline(0, 1, col = "red")   # perfect predictions fall on this line
+
+# ---------------------------------------------------------------------
+# 5. Final model: fit on all the data and interpret it
+# ---------------------------------------------------------------------
+final <- fit_model(formulas[[best_name]], data_mod)
+summary(final)
+
+# If the final model is mixed:
+# VarCorr(final)   # how much clutch size varies between families
+# ranef(final)     # the baseline of each family (compared with the average)
+
+# Fit all models on the full data (for anova / AIC)
+fits <- lapply(formulas, fit_model, data = data_mod)
+
+# Comparisons between nested GLMs (F tests, as before)
+anova(fits$null,       fits$size,          test = "F")   # adding body size
+anova(fits$size,       fits$size_eco,      test = "F")   # adding foraging + habitat
+anova(fits$size_eco,   fits$size_eco_lat,  test = "F")   # adding latitude
+anova(fits$size_eco,   fits$size_eco_clim, test = "F")   # adding climate
+
+# Comparisons between nested mixed models (likelihood ratio tests)
+anova(fits$size_fam_eco, fits$size_fam_eco_lat)          # adding latitude
+anova(fits$size_fam_eco, fits$size_fam_eco_clim)         # adding climate
+
+# Does adding family help? (GLM vs mixed model: compare with AIC; lower = better)
+AIC(fits$size_eco, fits$size_fam_eco)
 ```
 
 
