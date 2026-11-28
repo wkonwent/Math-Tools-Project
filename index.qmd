@@ -55,7 +55,15 @@ packages_required <- c(
   "formatR", # if tidy = TRUE below
   # Add specific packages here
   "tidyverse", 
-  "gt"
+  "gt",
+  "ggplot",
+  "corrplot", #for correlation plots
+  "rsamples", #everything from here down for random forest
+  "rpart",
+  "rpart.plot",
+  "randomForest",
+  "caret",
+  "class"
 )
 # Already installed?
 packages_installed <- vapply(
@@ -64,6 +72,7 @@ packages_installed <- vapply(
   FUN.VALUE = TRUE, 
   quietly = TRUE
 ) 
+
 # Install missing packages
 install.packages(
   names(packages_installed)[!packages_installed],
@@ -114,27 +123,6 @@ knitr::opts_chunk$set(dev.args = list(bg = "transparent"))
 set.seed(973)
 ```
 
-```{r setup}
-#| include: false
-
-#for PCAs
-library(tidyverse)
-library(ggplot2)
-library(corrplot) # For correlation plots
-library(FactoMineR) # For PCA
-library(factoextra) # For PCA plots
-library(GGally) # For multiple plots
-
-#for random forest
-library(rsample)
-library(rpart)
-library(rpart.plot)
-library(randomForest)
-library(caret)
-library(class) 
-
-```
-
 # Introduction
 
 ## Background
@@ -162,6 +150,7 @@ To address this objective, the following research questions will be investigated
 ## Data
 
 The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature. Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations. With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial). The word clutch is used to describe both eggs and embryos (litters). Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south). Latitudes above and below these limits were considered temperate. In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+>>>>>>> 2f7d067b67eb8d2b7083e42dd47a57e164f43f78
 
 ## Analyses
 
@@ -265,7 +254,7 @@ lizard %>%
 
 #let's cut the columns we tagged
 lizard %>% 
-  select(-SD.Female.adult.weight..g., -Sample.Size.Female.adult.weight, -SD.F.SVL.adults..mm., -Sample.size.Mean.F.SVL.adults, -Sample.size.Clutch.Size., -Clutches.per.year, -F.SVL.at.maturity..mm.) -> lizard
+  select(-fid, -SD.Female.adult.weight..g., -Sample.Size.Female.adult.weight, -SD.F.SVL.adults..mm., -Sample.size.Mean.F.SVL.adults, -Sample.size.Clutch.Size., -Clutches.per.year, -F.SVL.at.maturity..mm.) -> lizard
 
 #and look again at out corrplot to see more clearly
 lizard %>% 
@@ -317,6 +306,7 @@ length(unique(dat_mod$Species))    # number of species
 
 
 ```
+
 
 # Results
 
