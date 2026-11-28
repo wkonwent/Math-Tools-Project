@@ -314,9 +314,10 @@ lizard_pred <- data.frame(
   forage                  = factor(lizard$Foraging.Mode),
   habitat                 = as.character(lizard$Prefered.Habitat.Type),
   abs_latitude            = abs(lizard$Latitude),
-  temp_seasonality        = lizard$temp_seasonality,
-  precip_seasonality      = lizard$precip_seasonality,
-  mean_annual_temperature = lizard$mean_annual_temperature,
+  temp_season             = lizard$temp_seasonality,
+  precip_season           = lizard$precip_seasonality,
+  annual_precip           = lizard$annual_precip,
+  mean_annual_temp        = lizard$mean_annual_temperature,
   Family                  = lizard$Family
 )
 
@@ -335,6 +336,11 @@ data_mod <- droplevels(na.omit(lizard_merged))
 nrow(data_mod)                      # number of rows used
 length(unique(data_mod$Species))    # number of species
 
+
+```
+GLMs
+
+```{r GLM}
 
 ```
 
