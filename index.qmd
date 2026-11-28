@@ -42,7 +42,7 @@ execute:
 keywordlabel: Keywords
 ---
 
-```{r}
+```{r template}
 #| label: Options
 #| include: false
 ### Customized R options for this document
@@ -55,7 +55,15 @@ packages_required <- c(
   "formatR", # if tidy = TRUE below
   # Add specific packages here
   "tidyverse", 
-  "gt"
+  "gt",
+  "ggplot",
+  "corrplot", #for correlation plots
+  "rsamples", #everything from here down for random dorest
+  "rpart",
+  "rpart.plot",
+  "randomForest",
+  "caret",
+  "class"
 )
 # Already installed?
 packages_installed <- vapply(
@@ -112,27 +120,6 @@ knitr::opts_chunk$set(dev.args = list(bg = "transparent"))
 
 # Random seed
 set.seed(973)
-```
-
-```{r setup}
-#| include: false
-
-#for PCAs
-library(tidyverse)
-library(ggplot2)
-library(corrplot) # For correlation plots
-library(FactoMineR) # For PCA
-library(factoextra) # For PCA plots
-library(GGally) # For multiple plots
-
-#for random forest
-library(rsample)
-library(rpart)
-library(rpart.plot)
-library(randomForest)
-library(caret)
-library(class) 
-
 ```
 
 # Introduction
@@ -282,7 +269,7 @@ lizard %>%
 
 #let's cut the columns we tagged
 lizard %>% 
-  select(-SD.Female.adult.weight..g., -Sample.Size.Female.adult.weight, -SD.F.SVL.adults..mm., -Sample.size.Mean.F.SVL.adults, -Sample.size.Clutch.Size., -Clutches.per.year, -F.SVL.at.maturity..mm.) -> lizard
+  select(-fid, -SD.Female.adult.weight..g., -Sample.Size.Female.adult.weight, -SD.F.SVL.adults..mm., -Sample.size.Mean.F.SVL.adults, -Sample.size.Clutch.Size., -Clutches.per.year, -F.SVL.at.maturity..mm.) -> lizard
 
 #and look again at out corrplot to see more clearly
 lizard %>% 
