@@ -261,10 +261,12 @@ lizard_pred <- data.frame(
 )
 
 # Habitat categories with very few species (< 20) are merged into "Other"
+# MERGE USING EM DIVISION INSTEAD OF USING OTHER
 rare_habitats <- c("Fossorial", "Psammophilus", "Bromelicolous",
                    "Aquatic", "Semi-arboreal")
 lizard$habitat[lizard_pred$habitat %in% rare_habitats] <- "Other"
 lizard$habitat <- relevel(factor(lizard_pred$habitat), ref = "Terrestrial")
+table(lizard$habitat)
 
 #Similar for families
 fam_counts <- table(lizard_pred$Family)
@@ -414,7 +416,8 @@ anova(fits$size_eco,   fits$size_eco_clim, test = "F") # adding climate
 anova(fits$size_eco,   fits$size_fam_eco,  test = "F") # adding family
 
 
-
+lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(link = "log"), data = dat)
+summary(lm_size_eco)
 ```
 
 
