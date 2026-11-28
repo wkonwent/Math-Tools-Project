@@ -119,15 +119,16 @@ set.seed(973)
 ## Background
 
 Effective conservation planning relies on a thorough understanding of species' life-history traits, particularly their reproductive biology and strategies [@comizzoli2019].
-This knowledge is especially important for understudied species for which conventional approaches to reproductive assessment involve lethal sampling (source??).
-In such cases, developing alternative methods is essential to minimize the impact of research on natural populations and promote ethical and effective research.
-Lizards exhibit considerable diversity in reproductive strategies, with reproductive strategies influenced by a variety of ecological and environmental variables.
+This knowledge is especially important for understudied species for which conventional approaches of studying reproduction involve lethal sampling (source??).
+In such cases, developing alternative methods is essential to minimize the impact of research on natural populations and promote ethical and effective research [@minteer2014].
+Non-lethal sampling also allows for long-term monitoring, something that is particularly important in individuals whose reproductive efforts vary with seasonal or inter-annual environmental conditions [@gilman2007, @sparkman2018].
+Lizards exhibit considerable diversity in reproductive strategies, influenced by a variety of ecological and environmental variables [@medina2010, @sparkman2018].
 Traditionally, assessments of reproductive biology in these animals have depended on the examination of preserved or sacrificed specimens.
 Sex and clutch size and frequency are evaluated through dissection by observing the gonads, follicular stage, uterine condition, and embryonic condition [@duran2026, @mesquita2016] .
 Although these approaches have generated valuable information, their reliance on lethal sampling presents ethical and practical limitations, particularly when investigating species that are vulnerable or have low-density populations.
 
-Non-lethal techniques, including ultrasonography and hormonal profiling, offer promising alternatives for investigating reproductive biology in small lizards [@duran2026].
-The application of such methods to small lizards is recent, however, and the methodological approach remains underdeveloped.
+Non-lethal techniques, including palpation, ultrasonography, and hormonal profiling, offer promising alternatives for investigating reproductive biology in small lizards [@duran2026, @gilman2007].
+The application of such methods to small lizards is recent, however, and the methodological approach remains underdeveloped [@gilman2007].
 An additional approach may be possible through the use of existing comparative datasets.
 Extensive compilations of morphological, ecological, and reproductive information for lizards provide an opportunity to investigate relationships between reproductive traits and environmental or ecological variables [@meiri2020, @mesquita2015].
 Identifying such relationships could allow for the development of predictive models to estimate reproductive parameters such as clutch size and frequency across species.
