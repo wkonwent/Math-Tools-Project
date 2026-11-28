@@ -282,7 +282,6 @@ Data modifications
 
 ```{r data modification}
 
-
 # Only use predictors you can get from a live female or from her location.
 # (Offspring SVL and clutch frequency are left out on purpose: they usually
 # need invasive methods.)
@@ -302,25 +301,20 @@ lizard_pred <- data.frame(
 )
 
 # Merging habitat categories
-lizard <- lizard %>%
+lizard_merged <- lizard_pred %>%
   mutate(
-    Habitat = case_when(
-      Prefered.Habitat.Type %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
-      Prefered.Habitat.Type %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",
-      TRUE ~ NA_character_
+    habitat = case_when(
+      habitat %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
+      habitat %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",
     )
   )
 
-# Merging family categories
-
-
-# Keep only rows with no missing values in these variables,
+# Removing NA
 # so all models are fitted and compared on exactly the same data
-dat <- droplevels(na.omit(lizard_pred)) 
-nrow(dat)                      # number of rows used
-length(unique(dat$Species))    # number of species
-# Ecological variables
-eco <- 
+dat_mod <- droplevels(na.omit(lizard_merged)) 
+nrow(dat_mod)                      # number of rows used
+length(unique(dat_mod$Species))    # number of species
+
 
 ```
 

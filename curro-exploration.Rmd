@@ -179,7 +179,7 @@ m5 <- lm(
   Mean.Clutch.Size ~ Average.Female.adult.weight..g. + 
     Offspring.SVL..mm.+
     Mode.of.reproduction +
-    Clutch.Frequency +
+    Clutches.per.year +
     Foraging.Mode +
     Distribution +
     Prefered.Habitat.Type +
@@ -268,7 +268,7 @@ lizard$habitat[lizard_pred$habitat %in% rare_habitats] <- "Other"
 lizard$habitat <- relevel(factor(lizard_pred$habitat), ref = "Terrestrial")
 table(lizard$habitat)
 
-#Similar for families
+#Similar for families (ADD a random effect instead)
 fam_counts <- table(lizard_pred$Family)
 small_fam  <- names(fam_counts)[fam_counts < 20]
 
