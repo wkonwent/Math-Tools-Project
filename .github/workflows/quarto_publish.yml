@@ -28,9 +28,9 @@ jobs:
         run: |
           options(pkgType = "binary")
           options(install.packages.check.source = "no")
-          install.packages(c("rmarkdown", "knitr", "dplyr", "tidyr", "ggplot2", "corrplot", caret", 
-          "randomForest", "rsample", "rpart", "rpart.plot", "class")
-          shell: Rscript {0}
+          install.packages(c("rmarkdown", "knitr", "dplyr", "tidyr", "ggplot2", "corrplot", 
+          "caret", "randomForest", "rsample", "rpart", "rpart.plot", "class"))
+        shell: Rscript {0}
           
       - name: Publish to GitHub Pages
         uses: quarto-dev/quarto-actions/publish@v2
