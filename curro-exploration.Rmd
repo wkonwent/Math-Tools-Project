@@ -232,11 +232,15 @@ summary(M1_only_significant)
 anova(M1_only_significant)
 ```
 
-From the previous analysis a group of relatively independent variables were selected in order to test their explanatory power and capacity of prediction for new individuals. Family was added in some of the model as illustrated by Mesquita (2016), phylogenetic has a strong influence on reproductive traits. Categories with a small number of observations were grouped under "other" for preferred habitat type and family, so estimates are more stable and every test case can be predicted. A series of models were created with an increasing complexity, for the studied set of variables of ecological, climatic and the extra family one, with three basic models, null model, female size and reproduction mode together with female size.
+From the previous analysis, a group of relatively independent variables was selected to test their explanatory power and predictive capacity for new individuals. In addition, offspring size and clutch frequency were excluded because they wouldn't be available for a new female according to the research question. Family was added in some of the models due to the fact that, as illustrated by Mesquita (2016), phylogeny has a strong influence on reproductive traits. Categories with a small number of observations were grouped under "Other" for preferred habitat type and family, so estimates are more stable, and every test case can be predicted. Furthermore, rows containing NAs were removed to be able to work with the same clean data set for every model, leaving 686 observations and 307 species.
 
-Models were tested on a cross validating process for which the data was splitted by species so the model predicts an individual for an unkown species that it was not on the training data, so (look for it) is avoided.
+A series of Gamma models with a log link was created, as mean clutch size is a continuous positive variable and log provides an easier interpretation. Models increased in complexity by adding the studied set of variables: ecological, climatic and the extra family one, with also three basic models: a null model, female size alone and reproduction mode together with female size.
 
-The model based on size and family was indentifyed as the better predictor based on mean average error of the predictions, on the other hand size_eco_clim was the best model without taking into account for family.
+Models were tested using a 10-fold cross-validation process, for which the data were split by species so the model predicts clutch size for an unknown species that was not in the training data. This prevents overly optimistic results, since observations from the same species are very similar to each other and would make predictions look better than they really are. Additionally, a set of metrics was used to test the models, such as Mean Absolute Error (MAE), Root Mean Square Error (RMSE), and R². 
+
+The model based on size and family was identified as the best predictor compared to the null model; MAE decreased from 2.016 to 1.397, with 0.619 fewer eggs on average (30.69% lower). On the other hand, fitting female SVL, ecological and climatic variables resulted in the best model without taking family into account, with a MAE of 1.758. Nevertheless, R² was at most 0.326 (value for size and family), resulting in low predictive power. 
+
+
 
 ```{r AI-code}
 
@@ -257,10 +261,12 @@ lizard_pred <- data.frame(
 )
 
 # Habitat categories with very few species (< 20) are merged into "Other"
+# MERGE USING EM DIVISION INSTEAD OF USING OTHER
 rare_habitats <- c("Fossorial", "Psammophilus", "Bromelicolous",
                    "Aquatic", "Semi-arboreal")
 lizard$habitat[lizard_pred$habitat %in% rare_habitats] <- "Other"
 lizard$habitat <- relevel(factor(lizard_pred$habitat), ref = "Terrestrial")
+table(lizard$habitat)
 
 #Similar for families
 fam_counts <- table(lizard_pred$Family)
@@ -354,8 +360,7 @@ for (model_name in names(formulas)) {
   fit_all <- glm(formulas[[model_name]], family = Gamma(link = "log"), data = dat)
 
   results <- rbind(results, data.frame(
-    model = model_name,
-    AIC   = AIC(fit_all),                          # fit on all data (lower = better)
+    model = model_name,                        
     MAE   = mean(abs(dat$clutch - pred)),          # average error in eggs/young
     RMSE  = sqrt(mean((dat$clutch - pred)^2)),     # penalises big errors more
     R2    = cor(dat$clutch, pred)^2                # predicted vs observed
@@ -363,12 +368,29 @@ for (model_name in names(formulas)) {
 }
 
 results[order(results$MAE), ]
-results
 
-# Pick the best model (lowest cross-validated error). You can also choose
-# a simpler one by hand if it is almost as good.
+# Pick the best model (lowest MAE).
 best_name <- results$model[which.min(results$MAE)]
 best_name
+
+#Comparison with null model
+mae_null <- results$MAE[results$model == "null"]
+mae_best  <- results$MAE[results$model == best_name]
+
+mae_null - mae_best                         # absolute improvement (in eggs/young)
+(mae_null - mae_best) / mae_null * 100      # improvement as a percentage
+
+# Best model without family
+no_fam <- results[!grepl("fam", results$model) & results$model != "null", ]
+best_nofam <- no_fam$model[which.min(no_fam$MAE)]
+best_nofam
+
+#Comparison with null model no fam
+mae_null <- results$MAE[results$model == "null"]
+mae_best_nofam  <- results$MAE[results$model == best_nofam]
+
+mae_null - mae_best_nofam                     # absolute improvement (in eggs/young)
+(mae_null - mae_best_nofam) / mae_null * 100  # improvement as a percentage
 
 # Predicted (cross-validated) vs observed clutch size
 plot(dat$clutch, cv_preds[[best_name]],
@@ -385,13 +407,30 @@ summary(final)
 # Fit all candidate models on the same data
 fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = dat)
 
-# Does each step improve the fit? (small p-value = yes)
-anova(fits$null,       fits$size,       test = "F")   # does body size help?
-anova(fits$size,       fits$size_repro, test = "F")   # does reproductive mode help?
-anova(fits$size_repro, fits$size_eco,   test = "F")   # do foraging + habitat help?
-anova(fits$size_eco,   fits$size_eco_lat,  test = "F") # does latitude help?
-anova(fits$size_eco,   fits$size_eco_clim, test = "F") # does climate help?
-anova(fits$size_eco,   fits$size_fam_eco,  test = "F") # does family help?
+# Does each step improve the fit? 
+anova(fits$null,       fits$size,       test = "F")    # adding body size 
+anova(fits$size,       fits$size_repro, test = "F")    # adding reproductive mode 
+anova(fits$size_repro, fits$size_eco,   test = "F")    # adding foraging + habitat
+anova(fits$size_eco,   fits$size_eco_lat,  test = "F") # adding absolute latitude
+anova(fits$size_eco,   fits$size_eco_clim, test = "F") # adding climate
+anova(fits$size_eco,   fits$size_fam_eco,  test = "F") # adding family
+
+
+lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(link = "log"), data = dat)
+summary(lm_size_eco)
+```
+
+
+```{r plots results}
+
+res <- results[order(results$MAE, decreasing = TRUE), ]
+
+par(mar = c(5, 10, 4, 2))
+barplot(res$MAE, names.arg = res$model, horiz = TRUE, las = 1,
+        col = ifelse(res$model == "null", "grey70", "steelblue"),
+        xlab = "Cross-validated MAE",
+        main = "Model comparison")
+abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model error
 
 ```
 

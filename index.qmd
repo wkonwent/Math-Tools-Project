@@ -282,6 +282,44 @@ lizard %>%
 
 ```
 
+Data modifications
+```{r data modification}
+
+
+# Only use predictors you can get from a live female or from her location.
+# (Offspring SVL and clutch frequency are left out on purpose: they usually
+# need invasive methods.)
+# Short names make the models easier to read
+lizard_pred <- data.frame(
+  Species                 = lizard$Species,
+  clutch                  = lizard$Mean.Clutch.Size,
+  log_svl                 = log(lizard$Mean.F.SVL.adults..mm.),   # female body size
+  repro                   = factor(lizard$Mode.of.reproduction),
+  forage                  = factor(lizard$Foraging.Mode),
+  habitat                 = as.character(lizard$Prefered.Habitat.Type),
+  abs_latitude            = lizard$abs_latitude,
+  temp_seasonality        = lizard$temp_seasonality,
+  precip_seasonality      = lizard$precip_seasonality,
+  mean_annual_temperature = lizard$mean_annual_temperature,
+  Family                  = lizard$Family
+)
+
+# Merging habitat categories
+
+# Merging family categories
+
+
+# Keep only rows with no missing values in these variables,
+# so all models are fitted and compared on exactly the same data
+dat <- droplevels(na.omit(lizard_pred)) 
+nrow(dat)                      # number of rows used
+length(unique(dat$Species))    # number of species
+# Ecological variables
+eco <- 
+
+```
+
+
 # Results
 
 Results
