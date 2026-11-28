@@ -338,6 +338,7 @@ length(unique(data_mod$Species))    # number of species
 
 
 ```
+
 GLMs
 
 ```{r GLM}
@@ -345,8 +346,8 @@ GLMs
 ```
 
 ```{r random forest}
+#|   include: false
 # Let's divide our df into env and ecological variables
-
 #environmental
 environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
 
@@ -370,6 +371,7 @@ test_clutch <- testing(split_clutch)
 # Tune the forest
 params_CV <- trainControl(method = "cv", verboseIter = FALSE, number = 10)
 
+
 ##Model 1 - only environmental
 
 randomForest(
@@ -378,33 +380,128 @@ randomForest(
   ntree = 500, 
   importance = TRUE) -> rf_env
 
-#predictions
-rf_env_predictions <- predict(rf_env, newdata = select(test_clutch, -Mean.Clutch.Size))
-#check model performance (as regression)
+# Predictions
+rf_env_predictions <- predict(rf_env, newdata = select(test_clutch, -clutch))
+
+# Check model performance (as regression)
 caret::postResample(
   pred = rf_env_predictions,
-  obs = test_clutch$Mean.Clutch.Size)
-#check variable importance
+  obs = test_clutch$clutch)
+
+# Check variable importance
 varImpPlot(rf_env)
 
-#tuning mtry
+#Tuning mtry
 caret::train(
-  reformulate(environmental_vars, response = "Mean.Clutch.Size"),
-  data = na.omit(train_clutch[, c("Mean.Clutch.Size", environmental_vars)]),
+  reformulate(environmental_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", environmental_vars)]),
   method = "rf",
   metric = "RMSE", #for regression, not classification
   trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:6),
+  tuneGrid = expand.grid(mtry = 1:5),
   ntree = 500) -> clutch_environment
 
-clutch_environment #mtry = 1? weird. why?? 
+clutch_environment #mtry = 1, likely because our env variables are correlated
 plot(clutch_environment)
 
 M1_predictions <- predict(clutch_environment, newdata = test_clutch)
 
 caret::postResample(
   pred = M1_predictions,
-  obs = test_clutch$Mean.Clutch.Size) -> metrics_env
+  obs = test_clutch$clutch) -> metrics_env
+
+
+## Model 2 - just ecological variables
+randomForest(
+  reformulate(ecological_vars, response = "clutch"),
+  data = train_clutch,
+  ntree = 500,
+  importance = TRUE) ->  rf_eco
+
+rf_eco_predictions <- predict(rf_eco, newdata = test_clutch)
+
+# Check model performance (as regression)
+caret::postResample(
+  pred = rf_eco_predictions,
+  obs = test_clutch$clutch)
+
+varImpPlot(rf_eco)
+
+# Train mtry
+caret::train(
+  reformulate(ecological_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", ecological_vars)]),
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(ecological_vars)),
+  ntree = 500) -> clutch_ecological
+
+clutch_ecological #mtry = 5
+plot(clutch_ecological)
+
+M2_predictions <- predict(clutch_ecological, newdata = test_clutch)
+
+caret::postResample(
+  pred = M2_predictions,
+  obs = test_clutch$clutch) -> metrics_eco
+
+
+## Model 3 - both environmental and ecological variables
+
+randomForest(
+  reformulate(all_vars, response = "clutch"),
+  data = train_clutch,
+  ntree = 500,
+  importance = TRUE) -> rf_all
+
+# Predictions
+rf_all_predictions <- predict(rf_all, newdata = test_clutch)
+
+# Check model performance (regression)
+caret::postResample(
+  pred = rf_all_predictions,
+  obs = test_clutch$clutch)
+
+# Variable importance
+varImpPlot(rf_all)
+
+# Tune mtry
+caret::train(
+  reformulate(all_vars, response = "clutch"),
+  data = train_clutch,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(
+    mtry = 1:length(all_vars)),
+  ntree = 500) -> clutch_all
+
+# View optimized model
+clutch_all #mtry 9
+
+# Plot tuning results
+plot(clutch_all)
+
+# Predictions from tuned model
+M3_predictions <- predict(clutch_all, newdata = test_clutch)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M3_predictions,
+  obs = test_clutch$clutch) -> metrics_all
+
+
+## Comparing models
+model_comparison <- rbind(
+  Environmental = metrics_env,
+  Ecological = metrics_eco,
+  Combined = metrics_all)
+
+model_comparison
+
+# Highest R-squared first
+model_comparison[order(-model_comparison[, "Rsquared"]), ]
 
 ```
 
