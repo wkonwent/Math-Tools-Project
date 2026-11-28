@@ -139,20 +139,9 @@ library(class)
 
 ## Background
 
-Effective conservation planning relies on a thorough understanding of species' life-history traits, particularly their reproductive biology and strategies [@comizzoli2019].
-This knowledge is especially important for understudied species for which conventional approaches of studying reproduction involve lethal sampling (source??).
-In such cases, developing alternative methods is essential to minimize the impact of research on natural populations and promote ethical and effective research [@minteer2014].
-Non-lethal sampling also allows for long-term monitoring, something that is particularly important in individuals whose reproductive efforts vary with seasonal or inter-annual environmental conditions [@gilman2007, @sparkman2018].
-Lizards exhibit considerable diversity in reproductive strategies, influenced by a variety of ecological and environmental variables [@medina2010, @sparkman2018].
-Traditionally, assessments of reproductive biology in these animals have depended on the examination of preserved or sacrificed specimens.
-Sex and clutch size and frequency are evaluated through dissection by observing the gonads, follicular stage, uterine condition, and embryonic condition [@duran2026, @mesquita2016] .
-Although these approaches have generated valuable information, their reliance on lethal sampling presents ethical and practical limitations, particularly when investigating species that are vulnerable or have low-density populations.
+Effective conservation planning relies on a thorough understanding of species' life-history traits, particularly their reproductive biology and strategies [@comizzoli2019]. This knowledge is especially important for understudied species for which conventional approaches of studying reproduction involve lethal sampling (source??). In such cases, developing alternative methods is essential to minimize the impact of research on natural populations and promote ethical and effective research [@minteer2014]. Non-lethal sampling also allows for long-term monitoring, something that is particularly important in individuals whose reproductive efforts vary with seasonal or inter-annual environmental conditions [@gilman2007, @sparkman2018]. Lizards exhibit considerable diversity in reproductive strategies, influenced by a variety of ecological and environmental variables [@medina2010, @sparkman2018]. Traditionally, assessments of reproductive biology in these animals have depended on the examination of preserved or sacrificed specimens. Sex and clutch size and frequency are evaluated through dissection by observing the gonads, follicular stage, uterine condition, and embryonic condition [@duran2026, @mesquita2016] . Although these approaches have generated valuable information, their reliance on lethal sampling presents ethical and practical limitations, particularly when investigating species that are vulnerable or have low-density populations.
 
-Non-lethal techniques, including palpation, ultrasonography, and hormonal profiling, offer promising alternatives for investigating reproductive biology in small lizards [@duran2026, @gilman2007].
-The application of such methods to small lizards is recent, however, and the methodological approach remains underdeveloped [@gilman2007].
-An additional approach may be possible through the use of existing comparative datasets.
-Extensive compilations of morphological, ecological, and reproductive information for lizards provide an opportunity to investigate relationships between reproductive traits and environmental or ecological variables [@meiri2020, @mesquita2015].
-Identifying such relationships could allow for the development of predictive models to estimate reproductive parameters such as clutch size and frequency across species.
+Non-lethal techniques, including palpation, ultrasonography, and hormonal profiling, offer promising alternatives for investigating reproductive biology in small lizards [@duran2026, @gilman2007]. The application of such methods to small lizards is recent, however, and the methodological approach remains underdeveloped [@gilman2007]. An additional approach may be possible through the use of existing comparative datasets. Extensive compilations of morphological, ecological, and reproductive information for lizards provide an opportunity to investigate relationships between reproductive traits and environmental or ecological variables [@meiri2020, @mesquita2015]. Identifying such relationships could allow for the development of predictive models to estimate reproductive parameters such as clutch size and frequency across species.
 
 Developing reliable predictive relationships would provide an alternative approach to traditional lethal sampling methods, promoting ethical research on lizard reproductive strategies that ultimately could improve our understanding of reproductive diversity across lizards, and contribute valuable information to species conservation and management.
 
@@ -172,13 +161,7 @@ To address this objective, the following research questions will be investigated
 
 ## Data
 
-The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
-Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations.
-With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
-The word clutch is used to describe both eggs and embryos (litters).
-Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south).
-Latitudes above and below these limits were considered temperate.
-In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature. Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations. With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial). The word clutch is used to describe both eggs and embryos (litters). Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south). Latitudes above and below these limits were considered temperate. In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ## Analyses
 
@@ -296,6 +279,7 @@ lizard %>%
 ```
 
 Data modifications
+
 ```{r data modification}
 
 
@@ -318,6 +302,14 @@ lizard_pred <- data.frame(
 )
 
 # Merging habitat categories
+lizard <- lizard %>%
+  mutate(
+    Habitat = case_when(
+      Prefered.Habitat.Type %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
+      Prefered.Habitat.Type %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",
+      TRUE ~ NA_character_
+    )
+  )
 
 # Merging family categories
 
@@ -331,7 +323,6 @@ length(unique(dat$Species))    # number of species
 eco <- 
 
 ```
-
 
 # Results
 
@@ -353,8 +344,7 @@ plot(pressure)
 Comparison of motorway and city driving ranges for 38 car models.
 :::
 
-Figures can be created by R code (@fig-pressure) in a division whose name starts with `#fig-`.
-Cross-references are made with the command `@label`, e.g.: `@fig-pressure`.
+Figures can be created by R code (@fig-pressure) in a division whose name starts with `#fig-`. Cross-references are made with the command `@label`, e.g.: `@fig-pressure`.
 
 In PDF, a figure can use the full width of the page by adding the options `fig-env="figure*"` to the header of the division.
 
@@ -376,10 +366,7 @@ Systematically place these files in the `images` folder for the automation of Gi
 
 The horizontal `-` and vertical separators `|` allow you to draw a table according to Markdown syntax, but this is not the best method in R.
 
-Tables can also be produced by R code.
-The content of the table is in a dataframe.
-The `gt()` function from package *gt* formats it.
-Refer to the documentation of the package for details about formatting the output.
+Tables can also be produced by R code. The content of the table is in a dataframe. The `gt()` function from package *gt* formats it. Refer to the documentation of the package for details about formatting the output.
 
 ::: {#tbl-iris}
 ```{r}
@@ -411,8 +398,7 @@ Table created by R in a data frame.
 
 By default, the tables is contained in its column.
 
-A full-width table is @tbl-Paracou.
-It is obtained with the option `fig-env="table*"` in the header of the division.
+A full-width table is @tbl-Paracou. It is obtained with the option `fig-env="table*"` in the header of the division.
 
 ::: {#tbl-Paracou fig-env="table*"}
 ```{r}
@@ -472,8 +458,7 @@ Note that tables can't be shown on the first page of the PDF output of the Styli
 
 ## Lists
 
-Lists are indicated by `*`, `+` and `-` (three hierarchical levels) or numbers `1.`, `i.` and `A.` (numbered lists).
-Indentation of lists indicates their level: `*`, `+` and `-` may be replaced by `-` at all levels, but four spaces are needed to nest a list into another.
+Lists are indicated by `*`, `+` and `-` (three hierarchical levels) or numbers `1.`, `i.` and `A.` (numbered lists). Indentation of lists indicates their level: `*`, `+` and `-` may be replaced by `-` at all levels, but four spaces are needed to nest a list into another.
 
 - First element of a list
   - sub-list
