@@ -56,7 +56,6 @@ packages_required <- c(
   # Add specific packages here
   "tidyverse", 
   "gt",
-  "ggplot",
   "corrplot", #for correlation plots
   "rsample", #everything from here down for random forest
   "rpart",
@@ -83,7 +82,6 @@ install.packages(
 # Load packages
 library(tidyverse)
 library(gt)
-library(ggplot2)
 library(corrplot)
 library(rsample)
 library(rpart)
@@ -161,7 +159,16 @@ To address this objective, the following research questions will be investigated
 
 ## Data
 
-The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature. Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations. With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial). The word clutch is used to describe both eggs and embryos (litters). Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south). Latitudes above and below these limits were considered temperate. In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15). \>\>\>\>\>\>\> 2f7d067b67eb8d2b7083e42dd47a57e164f43f78
+
+The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020.
+The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
+Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations.
+With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
+The word clutch is used to describe both eggs and embryos (litters).
+Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south).
+Latitudes above and below these limits were considered temperate.
+In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020.
+Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ## Analyses
 
@@ -365,11 +372,142 @@ GLMs
 
 ```{r GLM}
 
+# Look at the response
+summary(data_mod$clutch)
+hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
+tail(sort(data_mod$clutch)) 
+# Clutch size here is a mean (many non-integer values), always positive and
+# right-skewed -> Gamma family with a log link 
+
+# Candidate models (from simple to more complex)
+formulas <- list(
+  null              = clutch ~ 1,    # baseline
+  size              = clutch ~ log_svl,
+  size_eco          = clutch ~ log_svl + repro + forage + habitat,
+  size_eco_lat      = clutch ~ log_svl + repro + forage + habitat + abs_latitude,
+  size_eco_clim     = clutch ~ log_svl + repro + forage + habitat +
+                     temp_season + precip_season +
+                     mean_annual_temp,
+  size_lat_x_hab    = clutch ~ log_svl + repro + forage + habitat +
+                     abs_latitude * habitat, #MAYBE LOOK AT MORE INTERACCTIONS
+  size_fam          = clutch ~ log_svl + Family,
+  size_fam_eco      = clutch ~ log_svl + Family + repro + forage + habitat,
+  size_fam_eco_lat  = clutch ~ log_svl + Family + repro + forage + habitat + abs_latitude,
+  size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat +
+                     temp_season + precip_season +
+                     mean_annual_temp
+  
+)
+
+# Cross-validation
+#    Folds are made by SPECIES, so a species is never in both the
+#    training and the test set. This tells us how well the model predicts
+#    a species it has never seen.
+
+# Families with fewer than 5 species are merged into "Other"
+species_per_family <- tapply(data_mod$Species, data_mod$Family,
+                             function(x) length(unique(x)))
+small_fam <- names(species_per_family)[species_per_family < 5]
+small_fam    # check which families are being merged
+
+data_mod$Family <- as.character(data_mod$Family)
+data_mod$Family[data_mod$Family %in% small_fam] <- "Other"
+data_mod$Family <- factor(data_mod$Family)
+
+table(data_mod$Family)    # check: "Other" should not be tiny
+
+set.seed(123)
+folds <- group_vfold_cv(data_mod, group = Species, v = 10)
+
+# empty objects for the loops
+results <- data.frame()
+cv_preds <- list()
+
+for (model_name in names(formulas)) {
+
+  # For each fold: fit on the training part, predict the held-out part
+  pred_list <- lapply(folds$splits, function(s) {
+    fit  <- glm(formulas[[model_name]], family = Gamma(link = "log"),
+                data = analysis(s))
+    test <- assessment(s)
+    data.frame(row  = as.integer(s, data = "assessment"),   # row numbers in data_mod
+               pred = predict(fit, newdata = test, type = "response"))
+  })
+  pred_df <- do.call(rbind, pred_list)
+
+  # Put the predictions back in the original row order
+  pred <- rep(NA, nrow(data_mod))
+  pred[pred_df$row] <- pred_df$pred
+  cv_preds[[model_name]] <- pred
+
+  fit_all <- glm(formulas[[model_name]], family = Gamma(link = "log"), data = data_mod)
+
+  results <- rbind(results, data.frame(
+    model = model_name,                        
+    MAE   = mean(abs(data_mod$clutch - pred)),          # average error in eggs/young
+    RMSE  = sqrt(mean((data_mod$clutch - pred)^2)),     # penalises big errors more
+    R2    = cor(data_mod$clutch, pred)^2                # predicted vs observed
+  ))
+}
+
+results[order(results$MAE), ]
+
+# Pick the best model (lowest MAE).
+best_name <- results$model[which.min(results$MAE)]
+best_name
+
+#Comparison with null model
+mae_null <- results$MAE[results$model == "null"]
+mae_best  <- results$MAE[results$model == best_name]
+
+mae_null - mae_best                         # absolute improvement (in eggs/young)
+(mae_null - mae_best) / mae_null * 100      # improvement as a percentage
+
+# Best model without family
+no_fam <- results[!grepl("fam", results$model) & results$model != "null", ]
+best_nofam <- no_fam$model[which.min(no_fam$MAE)]
+best_nofam
+
+#Comparison with null model no fam
+mae_null <- results$MAE[results$model == "null"]
+mae_best_nofam  <- results$MAE[results$model == best_nofam]
+
+mae_null - mae_best_nofam                     # absolute improvement (in eggs/young)
+(mae_null - mae_best_nofam) / mae_null * 100  # improvement as a percentage
+
+# Predicted (cross-validated) vs observed clutch size
+plot(data_mod$clutch, cv_preds[[best_name]],
+     xlab = "Observed clutch size", ylab = "Predicted clutch size",
+     main = paste("Cross-validated predictions:", best_name))
+abline(0, 1, col = "red")   # perfect predictions fall on this line
+
+
+#Final model: fit on all the data and interpret it
+final <- glm(formulas[[best_name]], family = Gamma(link = "log"), data = data_mod)
+summary(final)
+
+# Fit all candidate models on the same data
+fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = data_mod)
+
+# Does each step improve the fit? 
+anova(fits$null,       fits$size,       test = "F")    # adding body size 
+anova(fits$size,       fits$size_repro, test = "F")    # adding reproductive mode 
+anova(fits$size,       fits$size_eco,   test = "F")    # adding foraging + habitat
+anova(fits$size_eco,   fits$size_eco_lat,  test = "F") # adding absolute latitude
+anova(fits$size_eco,   fits$size_eco_clim, test = "F") # adding climate
+anova(fits$size_eco,   fits$size_fam_eco,  test = "F") # adding family
+
+
+lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(link = "log"), data = data_mod)
+summary(lm_size_eco)
+
 ```
 
-```{r random forest}
-# Let's divide our df into env and ecological variables
+Random forest
 
+```{r random forest}
+#|   include: false
+# Let's divide our df into env and ecological variables
 #environmental
 environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
 
@@ -393,6 +531,7 @@ test_clutch <- testing(split_clutch)
 # Tune the forest
 params_CV <- trainControl(method = "cv", verboseIter = FALSE, number = 10)
 
+
 ##Model 1 - only environmental
 
 randomForest(
@@ -401,33 +540,128 @@ randomForest(
   ntree = 500, 
   importance = TRUE) -> rf_env
 
-#predictions
-rf_env_predictions <- predict(rf_env, newdata = select(test_clutch, -Mean.Clutch.Size))
-#check model performance (as regression)
+# Predictions
+rf_env_predictions <- predict(rf_env, newdata = select(test_clutch, -clutch))
+
+# Check model performance (as regression)
 caret::postResample(
   pred = rf_env_predictions,
-  obs = test_clutch$Mean.Clutch.Size)
-#check variable importance
+  obs = test_clutch$clutch)
+
+# Check variable importance
 varImpPlot(rf_env)
 
-#tuning mtry
+#Tuning mtry
 caret::train(
-  reformulate(environmental_vars, response = "Mean.Clutch.Size"),
-  data = na.omit(train_clutch[, c("Mean.Clutch.Size", environmental_vars)]),
+  reformulate(environmental_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", environmental_vars)]),
   method = "rf",
   metric = "RMSE", #for regression, not classification
   trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:6),
+  tuneGrid = expand.grid(mtry = 1:5),
   ntree = 500) -> clutch_environment
 
-clutch_environment #mtry = 1? weird. why?? 
+clutch_environment #mtry = 1, likely because our env variables are correlated
 plot(clutch_environment)
 
 M1_predictions <- predict(clutch_environment, newdata = test_clutch)
 
 caret::postResample(
   pred = M1_predictions,
-  obs = test_clutch$Mean.Clutch.Size) -> metrics_env
+  obs = test_clutch$clutch) -> metrics_env
+
+
+## Model 2 - just ecological variables
+randomForest(
+  reformulate(ecological_vars, response = "clutch"),
+  data = train_clutch,
+  ntree = 500,
+  importance = TRUE) ->  rf_eco
+
+rf_eco_predictions <- predict(rf_eco, newdata = test_clutch)
+
+# Check model performance (as regression)
+caret::postResample(
+  pred = rf_eco_predictions,
+  obs = test_clutch$clutch)
+
+varImpPlot(rf_eco)
+
+# Train mtry
+caret::train(
+  reformulate(ecological_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", ecological_vars)]),
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(ecological_vars)),
+  ntree = 500) -> clutch_ecological
+
+clutch_ecological #mtry = 5
+plot(clutch_ecological)
+
+M2_predictions <- predict(clutch_ecological, newdata = test_clutch)
+
+caret::postResample(
+  pred = M2_predictions,
+  obs = test_clutch$clutch) -> metrics_eco
+
+
+## Model 3 - both environmental and ecological variables
+
+randomForest(
+  reformulate(all_vars, response = "clutch"),
+  data = train_clutch,
+  ntree = 500,
+  importance = TRUE) -> rf_all
+
+# Predictions
+rf_all_predictions <- predict(rf_all, newdata = test_clutch)
+
+# Check model performance (regression)
+caret::postResample(
+  pred = rf_all_predictions,
+  obs = test_clutch$clutch)
+
+# Variable importance
+varImpPlot(rf_all)
+
+# Tune mtry
+caret::train(
+  reformulate(all_vars, response = "clutch"),
+  data = train_clutch,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(
+    mtry = 1:length(all_vars)),
+  ntree = 500) -> clutch_all
+
+# View optimized model
+clutch_all #mtry 9
+
+# Plot tuning results
+plot(clutch_all)
+
+# Predictions from tuned model
+M3_predictions <- predict(clutch_all, newdata = test_clutch)
+
+# Evaluate tuned model
+caret::postResample(
+  pred = M3_predictions,
+  obs = test_clutch$clutch) -> metrics_all
+
+
+## Comparing models
+model_comparison <- rbind(
+  Environmental = metrics_env,
+  Ecological = metrics_eco,
+  Combined = metrics_all)
+
+model_comparison
+
+# Highest R-squared first
+model_comparison[order(-model_comparison[, "Rsquared"]), ]
 
 ```
 
