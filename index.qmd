@@ -490,16 +490,13 @@ summary(final)
 fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = data_mod)
 
 # Does each step improve the fit? 
-anova(fits$null,       fits$size,       test = "F")    # adding body size 
-anova(fits$size,       fits$size_repro, test = "F")    # adding reproductive mode 
-anova(fits$size,       fits$size_eco,   test = "F")    # adding foraging + habitat
-anova(fits$size_eco,   fits$size_eco_lat,  test = "F") # adding absolute latitude
-anova(fits$size_eco,   fits$size_eco_clim, test = "F") # adding climate
-anova(fits$size_eco,   fits$size_fam_eco,  test = "F") # adding family
+anova(fits$null,       fits$size,          test = "F")    # adding body size 
+anova(fits$size,       fits$size_repro,    test = "F")    # adding reproductive mode 
+anova(fits$size,       fits$size_eco,      test = "F")    # adding foraging + habitat
+anova(fits$size_eco,   fits$size_eco_lat,  test = "F")    # adding absolute latitude
+anova(fits$size_eco,   fits$size_eco_clim, test = "F")    # adding climate
+anova(fits$size_eco,   fits$size_fam_eco,  test = "F")    # adding family
 
-
-lm_size_eco <- glm(clutch ~ log_svl + repro + forage + habitat, family = Gamma(link = "log"), data = data_mod)
-summary(lm_size_eco)
 
 ```
 
