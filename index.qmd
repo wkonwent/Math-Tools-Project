@@ -18,7 +18,7 @@ author:
 # Abstract and Keywords
 abstract: |
   This document is only a demo explaining how to use the Stylish Article template.
-keywords: [template, demo]
+keywords: [Lizard, Non-invasive methods, Generalised linear models, Random Forest, Clutch size]
 # Bibliography
 reference-section-title: References
 bibliography: references.bib
@@ -301,7 +301,7 @@ lizard %>%
 Data modifications
 
 ```{r data modification - variable selection}
-
+#| include: false
 # Only use predictors you can get from a live female or from her location.
 # (Offspring SVL and clutch frequency are left out on purpose: they usually
 # need invasive methods.)
@@ -325,6 +325,7 @@ lizard_pred <- data.frame(
 ```
 
 ```{r data modification - habitat merge}
+#| include: false
 # some habitats have very limited rows, causing imbalance in our data. @meiri2020 uses just three categories of habitat, grouped according to ecological characteristics (for example, grouping any habitats that involve the skill of climbing into 'scansorial'). here we have a look to see if the other variables within our data support this grouping. 
 
 data_HAC <- lizard_pred %>%
@@ -374,6 +375,7 @@ lizard_merged <- lizard_pred %>%
 ```
 
 ```{r data modification - remove NA}
+#| include: false
 # Removing NA
 # so all models are fitted and compared on exactly the same data
 data_mod <- droplevels(na.omit(lizard_merged)) 
@@ -381,9 +383,43 @@ nrow(data_mod)                      # number of rows used
 length(unique(data_mod$Species))    # number of species
 ```
 
-GLMs
+```{r trainning-test data}
 
-\@
+# Families with fewer than 5 species are merged into "Other"
+data_mod <- droplevels(data_mod)
+species_per_family <- tapply(data_mod$Species, data_mod$Family,
+                             function(x) length(unique(x)))
+small_fam <- names(species_per_family)[species_per_family < 5]
+small_fam    # check which families are being merged
+
+data_mod$Family  <- as.character(data_mod$Family)
+data_mod$Family[data_mod$Family %in% small_fam] <- "Other"
+data_mod$Family  <- factor(data_mod$Family)
+data_mod$habitat <- factor(data_mod$habitat)   # factors work for glm and randomForest
+
+table(data_mod$Family)    # new family categories
+
+# Predictor sets
+environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season",
+                        "temp_season", "abs_latitude")
+ecological_vars    <- c("Family", "log_svl", "repro", "forage", "habitat")
+all_vars           <- c(environmental_vars, ecological_vars)
+
+# Train/test split by species (a species is never in both sets)
+set.seed(123)
+split_clutch <- group_initial_split(data_mod, group = Species, prop = 0.75)
+train_clutch <- training(split_clutch)
+test_clutch  <- testing(split_clutch)
+
+# Checks
+nrow(train_clutch); nrow(test_clutch)
+length(unique(train_clutch$Species)); length(unique(test_clutch$Species))
+intersect(train_clutch$Species, test_clutch$Species)               # must be empty
+setdiff(unique(test_clutch$Family), unique(train_clutch$Family))   # must be empty
+
+```
+
+GLMs
 
 ```{r GLM}
 
@@ -400,17 +436,16 @@ formulas <- list(
   size              = clutch ~ log_svl,
   size_eco          = clutch ~ log_svl + repro + forage + habitat,
   size_eco_lat      = clutch ~ log_svl + repro + forage + habitat + abs_latitude,
-  size_eco_clim     = clutch ~ log_svl + repro + forage + habitat +
-                     temp_season + precip_season +
-                     mean_annual_temp,
-  size_lat_x_hab    = clutch ~ log_svl + repro + forage + habitat +
-                     abs_latitude * habitat, #MAYBE LOOK AT MORE INTERACCTIONS
+  size_eco_clim     = clutch ~ log_svl + repro + forage + habitat + temp_season + 
+                               precip_season + mean_annual_temp,
+  size_x_repro      = clutch ~ log_svl * repro + forage + habitat + abs_latitude,
+  lat_x_repro       = clutch ~ log_svl + forage + habitat + repro * abs_latitude,
+  size_lat_x_hab    = clutch ~ log_svl + repro + forage + habitat + abs_latitude * habitat,
   size_fam          = clutch ~ log_svl + Family,
   size_fam_eco      = clutch ~ log_svl + Family + repro + forage + habitat,
   size_fam_eco_lat  = clutch ~ log_svl + Family + repro + forage + habitat + abs_latitude,
-  size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat +
-                     temp_season + precip_season +
-                     mean_annual_temp
+  size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat + 
+                               temp_season + precip_season + mean_annual_temp
   
 )
 
@@ -419,20 +454,8 @@ formulas <- list(
 #    training and the test set. This tells us how well the model predicts
 #    a species it has never seen.
 
-# Families with fewer than 5 species are merged into "Other"
-species_per_family <- tapply(data_mod$Species, data_mod$Family,
-                             function(x) length(unique(x)))
-small_fam <- names(species_per_family)[species_per_family < 5]
-small_fam    # check which families are being merged
-
-data_mod$Family <- as.character(data_mod$Family)
-data_mod$Family[data_mod$Family %in% small_fam] <- "Other"
-data_mod$Family <- factor(data_mod$Family)
-
-table(data_mod$Family)    # check: "Other" should not be tiny
-
 set.seed(123)
-folds <- group_vfold_cv(data_mod, group = Species, v = 10)
+folds_train <- group_vfold_cv(train_clutch, group = Species, v = 10)
 
 # empty objects for the loops
 results <- data.frame()
@@ -441,7 +464,7 @@ cv_preds <- list()
 for (model_name in names(formulas)) {
 
   # For each fold: fit on the training part, predict the held-out part
-  pred_list <- lapply(folds$splits, function(s) {
+  pred_list <- lapply(folds_train$splits, function(s) {
     fit  <- glm(formulas[[model_name]], family = Gamma(link = "log"),
                 data = analysis(s))
     test <- assessment(s)
@@ -505,15 +528,97 @@ summary(final)
 fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = data_mod)
 
 # Does each step improve the fit? 
-anova(fits$null,       fits$size,          test = "F")    # adding body size 
-anova(fits$size,       fits$size_repro,    test = "F")    # adding reproductive mode 
-anova(fits$size,       fits$size_eco,      test = "F")    # adding foraging + habitat
-anova(fits$size_eco,   fits$size_eco_lat,  test = "F")    # adding absolute latitude
-anova(fits$size_eco,   fits$size_eco_clim, test = "F")    # adding climate
-anova(fits$size_eco,   fits$size_fam_eco,  test = "F")    # adding family
+anova(fits$null,       fits$size,             test = "F")    # adding body size 
+anova(fits$size,       fits$size_repro,       test = "F")    # adding reproductive mode 
+anova(fits$size,       fits$size_eco,         test = "F")    # adding foraging + habitat
+anova(fits$size_eco,   fits$size_eco_lat,     test = "F")    # adding absolute latitude
+anova(fits$size_eco,   fits$size_eco_clim,    test = "F")    # adding climate
+anova(fits$size_eco,   fits$size_fam_eco,     test = "F")    # adding family
+anova(fits$size_eco_lat, fits$size_x_repro,   test = "F")    # adding sizexrepro
+anova(fits$size_eco_lat, fits$lat_x_repro,    test = "F")    # adding latxrepro
+anova(fits$size_eco_lat, fits$size_x_habitat, test = "F")    # adding sizexhabitat
 
+
+# --------------------------------------------------------------------
+# 5. Evaluate on the TEST set (used once), same metrics as the forests
+# ---------------------------------------------------------------------
+eval_glm <- function(fit) {
+  caret::postResample(
+    pred = predict(fit, newdata = test_clutch, type = "response"),
+    obs  = test_clutch$clutch)
+}
+
+# 5a. Best candidate chosen by cross-validation
+final <- fits[[best_name]]
+summary(final)
+metrics_glm_best <- eval_glm(final)
+metrics_glm_best
+
+# Observed vs predicted on the test set
+plot(test_clutch$clutch, predict(final, newdata = test_clutch, type = "response"),
+     xlab = "Observed clutch size", ylab = "Predicted clutch size",
+     main = paste("Test set predictions:", best_name))
+abline(0, 1, col = "red")   # perfect predictions fall on this line
+
+# 5b. GLMs with the SAME three predictor sets as the random forests
+fit_glm <- function(vars) {
+  glm(reformulate(vars, response = "clutch"),
+      family = Gamma(link = "log"), data = train_clutch)
+}
+
+glm_env <- fit_glm(environmental_vars)
+glm_eco <- fit_glm(ecological_vars)
+glm_all <- fit_glm(all_vars)
+
+metrics_glm_env <- eval_glm(glm_env)
+metrics_glm_eco <- eval_glm(glm_eco)
+metrics_glm_all <- eval_glm(glm_all)
+
+# Baseline: always predict the training mean (Rsquared is NA for a constant
+# prediction, that is expected)
+metrics_null <- suppressWarnings(caret::postResample(
+  pred = rep(mean(train_clutch$clutch), nrow(test_clutch)),
+  obs  = test_clutch$clutch))
+
+# ---------------------------------------------------------------------
+# 6. Table of GLM results (the forests are added in section 7)
+# ---------------------------------------------------------------------
+glm_comparison <- rbind(
+  Null              = metrics_null,
+  GLM_Environmental = metrics_glm_env,
+  GLM_Ecological    = metrics_glm_eco,
+  GLM_Combined      = metrics_glm_all,
+  GLM_Best          = metrics_glm_best
+)
+glm_comparison
+
+# ---------------------------------------------------------------------
+# 7. GLMs vs random forests -- run this AFTER the random forest chunk
+#    (needs metrics_env, metrics_eco and metrics_all from that chunk)
+# ---------------------------------------------------------------------
+model_comparison_all <- rbind(
+  glm_comparison,
+  RF_Environmental = metrics_env,
+  RF_Ecological    = metrics_eco,
+  RF_Combined      = metrics_all
+)
+model_comparison_all[order(model_comparison_all[, "MAE"]), ]
 
 ```
+
+```{r plot comparision GMLs}
+
+res <- results[order(results$MAE, decreasing = TRUE), ]
+
+par(mar = c(5, 10, 4, 2))
+barplot(res$MAE, names.arg = res$model, horiz = TRUE, las = 1,
+        col = ifelse(res$model == "null", "grey70", "steelblue"),
+        xlab = "Cross-validated MAE",
+        main = "Model comparison")
+abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model error
+
+```
+
 
 Random forest
 
@@ -684,196 +789,3 @@ Results
 # Discussion
 
 Discussion
-
-## Figures
-
-::: {#fig-pressure fig-env="figure*"}
-```{r}
-#| label: pressure
-#| out-width: 80%
-plot(pressure)
-```
-
-Comparison of motorway and city driving ranges for 38 car models.
-:::
-
-Figures can be created by R code (@fig-pressure) in a division whose name starts with `#fig-`.
-Cross-references are made with the command `@label`, e.g.: `@fig-pressure`.
-
-In PDF, a figure can use the full width of the page by adding the options `fig-env="figure*"` to the header of the division.
-
-Images stored in a file are integrated into a piece of code by the `include_graphics()` function, see @fig-logo.
-
-::: {#fig-logo}
-```{r}
-#| label: logo
-#| out-width: 30%
-knitr::include_graphics("images/logo.png")
-```
-
-This is a logo.
-:::
-
-Systematically place these files in the `images` folder for the automation of GitHub pages.
-
-## Tables
-
-The horizontal `-` and vertical separators `|` allow you to draw a table according to Markdown syntax, but this is not the best method in R.
-
-Tables can also be produced by R code.
-The content of the table is in a dataframe.
-The `gt()` function from package *gt* formats it.
-Refer to the documentation of the package for details about formatting the output.
-
-::: {#tbl-iris}
-```{r}
-#| label: iris
-names(iris) <- c(
-  "Sepal length", 
-  "Sepal width", 
-  "Petal length",
-  "Petal width", 
-  "Species"
-)
-library("gt")
-head(iris) %>%
-  gt() ->
-  the_table
-
-if (knitr::is_latex_output()) {
-  # Reduce font size in PDF output
-  the_table %>% 
-    opt_table_font(size = px(9))
-} else {
-  # Simply print the table
-  the_table
-}
-```
-
-Table created by R in a data frame.
-:::
-
-By default, the tables is contained in its column.
-
-A full-width table is @tbl-Paracou.
-It is obtained with the option `fig-env="table*"` in the header of the division.
-
-::: {#tbl-Paracou fig-env="table*"}
-```{r}
-#| label: Paracou
-
-Intervention <- data.frame(
-  Treatment = c("Control", "T1", "T2", "T3"),
-  Timber = c(
-    "", 
-    "DBH $\\geq$ 50 cm, commercial species, $\\approx$ 10 trees/ha", 
-    "DBH $\\geq$ 50 cm, commercial species, $\\approx$ 10 trees/ha",
-    "DBH $\\geq$ 50 cm, commercial species, $\\approx$ 10 trees/ha"
-  ),
-  Thinning = c(
-    "", 
-    "", 
-    "DBH $\\geq$ 40 cm, non-valuable species, $\\approx$ 30 trees/ha", 
-    "DBH $\\geq$ 50 cm, non-valuable species, $\\approx$ 15 trees/ha  "
-  ),
-  Fuelwood = c(
-    "", 
-    "", 
-    "", 
-    "40 cm $\\leq$ DBH $\\leq$ 50 cm, non-valuable species, $\\approx$ 15 trees/ha"
-  ),
-  AGBLost = c(0, "$[12\\%-33\\%]$", "$[33\\%-56\\%]$", "$[35\\%-56\\%]$")
-)
-names(Intervention)[5] <- "%AGB lost"
-Intervention %>% 
-  gt() %>% 
-  # Interpret cell contents as markdow
-  fmt_markdown() %>% 
-  # Set column widths in %
-  cols_width(
-    Treatment ~ pct(10),
-    Timber ~ pct(25),
-    Thinning ~ pct(25),
-    Fuelwood ~ pct(30),
-    `%AGB lost` ~ pct(10)
-  ) ->
-  the_table
-
-if (knitr::is_latex_output()) {
-  # Reduce font size in PDF output
-  the_table %>% 
-    opt_table_font(size = px(11))
-} else {
-  # Simply print the table
-  the_table
-}
-```
-
-Large table with maths, on two columns in PDF.
-:::
-
-Note that tables can't be shown on the first page of the PDF output of the Stylish Article template: they would conflict with the table of contents.
-
-## Lists
-
-Lists are indicated by `*`, `+` and `-` (three hierarchical levels) or numbers `1.`, `i.` and `A.` (numbered lists).
-Indentation of lists indicates their level: `*`, `+` and `-` may be replaced by `-` at all levels, but four spaces are needed to nest a list into another.
-
-- First element of a list
-  - sub-list
-- Second element
-- Continuation of the list
-
-Leave an empty line before and after the list, but not between its items.
-
-## Cross-references
-
-Figures and tables have a label declared in their division `tbl-xxx` or `fig-yyy`, starting with `fig-` or `tbl-`.
-
-For equations, the label is added manually by the code `{#eq-xxx}` after the end of the equation.
-
-Sections can be tagged by ending their title with `{#sec-yyy}`.
-
-In all cases, the call to the reference is made by `@`.
-
-# GitHub Action
-
-Create a file named `quarto_publish.yml` in the folder `.github/workflows` (to be created) to activate continuous integration:
-
-```         
-on:
-  push:
-    branches: [main, master]
-
-name: Render and Publish
-
-jobs:
-  build-deploy:
-    runs-on: macOS-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-      - name: Set up R
-        uses: r-lib/actions/setup-r@v2
-      - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tinytex: true
-      - name: Install dependencies
-        run: |
-          options(pkgType = "binary")
-          options(install.packages.check.source = "no")
-          install.packages(c("rmarkdown", "knitr"))
-        shell: Rscript {0}
-      - name: Publish to GitHub Pages
-        uses: quarto-dev/quarto-actions/publish@v2
-        with:
-          path: index.qmd
-          target: gh-pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
