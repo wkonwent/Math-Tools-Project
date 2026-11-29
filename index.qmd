@@ -46,10 +46,8 @@ editor:
 ---
 
 ```{r template}
-#| label: Options
 #| include: false
 ### Customized R options for this document
-# Delete this chunk if you don't use R
 
 # Necessary packages. Add all packages used in the code here.
 packages_required <- c(
@@ -384,6 +382,7 @@ length(unique(data_mod$Species))    # number of species - 307
 ```
 
 ```{r training-test data}
+#| include: false
 
 # # Families with fewer than 5 species are merged into "Other"
 # data_mod <- droplevels(data_mod)
@@ -437,7 +436,7 @@ params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FA
 GLMs
 
 ```{r GLM}
-
+#| include: false
 # Look at the response
 summary(data_mod$clutch)
 hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
@@ -461,7 +460,7 @@ formulas <- list(
   size_fam_eco_lat  = clutch ~ log_svl + Family + repro + forage + habitat + abs_latitude,
   size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat +
                      temp_season + precip_season +
-                     mean_annual_temp
+                     mean_annual_temp,
   size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat + 
                                temp_season + precip_season + mean_annual_temp
 )
@@ -639,7 +638,7 @@ abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model err
 Random forest
 
 ```{r random forest}
-#|   include: false
+#| include: false
 
 ##Model 1 - only environmental
 caret::train(
@@ -733,7 +732,7 @@ model_comparison[order(-model_comparison[, "Rsquared"]), ]
 Comparing GLM and Random forest
 
 ```{r comparing models}
-#|   include: false
+#| include: false
 
 
 
