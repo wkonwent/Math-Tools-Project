@@ -383,44 +383,58 @@ nrow(data_mod)                      # number of rows used - 686
 length(unique(data_mod$Species))    # number of species - 307
 ```
 
-```{r trainning-test data}
+```{r training-test data}
 
-# Families with fewer than 5 species are merged into "Other"
-data_mod <- droplevels(data_mod)
-species_per_family <- tapply(data_mod$Species, data_mod$Family,
-                             function(x) length(unique(x)))
-small_fam <- names(species_per_family)[species_per_family < 5]
-small_fam    # check which families are being merged
-
-data_mod$Family  <- as.character(data_mod$Family)
-data_mod$Family[data_mod$Family %in% small_fam] <- "Other"
-data_mod$Family  <- factor(data_mod$Family)
-data_mod$habitat <- factor(data_mod$habitat)   # factors work for glm and randomForest
-
-table(data_mod$Family)    # new family categories
+# # Families with fewer than 5 species are merged into "Other"
+# data_mod <- droplevels(data_mod)
+# species_per_family <- tapply(data_mod$Species, data_mod$Family,
+#                              function(x) length(unique(x)))
+# small_fam <- names(species_per_family)[species_per_family < 5]
+# small_fam    # check which families are being merged
+# 
+# data_mod$Family  <- as.character(data_mod$Family)
+# data_mod$Family[data_mod$Family %in% small_fam] <- "Other"
+# data_mod$Family  <- factor(data_mod$Family)
+# data_mod$habitat <- factor(data_mod$habitat)   # factors work for glm and randomForest
+# 
+# table(data_mod$Family)    # new family categories
 
 # Predictor sets
-environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season",
-                        "temp_season", "abs_latitude")
-ecological_vars    <- c("Family", "log_svl", "repro", "forage", "habitat")
-all_vars           <- c(environmental_vars, ecological_vars)
+#environmental
+environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
+#ecological
+ecological_vars <- c("Family","log_svl", "repro", "forage", "habitat")
+#all variables
+all_vars <- c(environmental_vars, ecological_vars)
 
-# Train/test split by species (a species is never in both sets)
-set.seed(123)
-split_clutch <- group_initial_split(data_mod, group = Species, prop = 0.75)
-train_clutch <- training(split_clutch)
-test_clutch  <- testing(split_clutch)
+# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This biit of code helps to straify our sampling by Species and Family so that the testing can run smoothly
+data_mod %>%
+  distinct(Family, Species) -> species_by_family
 
-# Checks
-nrow(train_clutch); nrow(test_clutch)
-length(unique(train_clutch$Species)); length(unique(test_clutch$Species))
-intersect(train_clutch$Species, test_clutch$Species)               # must be empty
-setdiff(unique(test_clutch$Family), unique(train_clutch$Family))   # must be empty
+# This code bit very much written by AI
+species_by_family %>%
+  group_by(Family) %>% # Separates species by family
+  group_modify(~ {n <- nrow(.x) 
+  n_train <- if (n == 1) {1} else {min(n - 1, max(1, round(0.75 * n)))} # This code puts Family singletons into training, and if the Family has two or more species, splits 75:25
+  slice_sample(.x, n = n_train)}) %>%
+  ungroup() -> train_species
+
+# Training set
+train_clutch <- data_mod %>%
+  semi_join(train_species, by = c("Family", "Species"))
+
+#Testing set
+test_clutch <- data_mod %>%
+  anti_join(train_species, by = c("Family", "Species"))
+
+# Preparing folds - observations of the same species stay in a single fold, to reduce bias 
+species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
+params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
+
 
 ```
 
 GLMs
-
 
 ```{r GLM}
 
@@ -622,57 +636,19 @@ abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model err
 
 ```
 
-
 Random forest
 
 ```{r random forest}
 #|   include: false
-# Let's divide our df into env and ecological variables
-#environmental
-env_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
-
-#ecological
-eco_vars <- c("Family","log_svl", "repro", "forage", "habitat")
-
-#all variables
-all_vars <- c(env_vars, eco_vars)
-
-# Now let's split our data into a training and test set
-set.seed(123)
-
-# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This biit of code helps to straify our sampling by Species and Family so that the testing can run smoothly
-data_mod %>%
-  distinct(Family, Species) -> species_by_family
-
-# Code very much written by AI
-species_by_family %>%
-  group_by(Family) %>% # Separates species by family
-  group_modify(~ {n <- nrow(.x) 
-  n_train <- if (n == 1) {1} else {min(n - 1, max(1, round(0.75 * n)))} # This code puts Family singletons into training, and if the Family has two or more species, splits 75:25
-  slice_sample(.x, n = n_train)}) %>%
-  ungroup() -> train_species
-
-# Training set
-train_clutch <- data_mod %>%
-  semi_join(train_species, by = c("Family", "Species"))
-
-#Testing set
-test_clutch <- data_mod %>%
-  anti_join(train_species, by = c("Family", "Species"))
-
-# Preparing folds - observations of the same species stay in a single fold, to reduce bias 
-species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
-params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
-
 
 ##Model 1 - only environmental
 caret::train(
-  reformulate(env_vars, response = "clutch"),
-  data = na.omit(train_clutch[, c("clutch", env_vars)]),
+  reformulate(environmental_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", environmental_vars)]),
   method = "rf",
   metric = "RMSE", #for regression, not classification
   trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:length(env_vars)),
+  tuneGrid = expand.grid(mtry = 1:length(environmental_vars)),
   ntree = 500) -> rf_env
 
 rf_env #mtry = 1, likely because our env variables are correlated
@@ -692,12 +668,12 @@ plot(varImp(rf_env))
 
 ## Model 2 - just ecological variables
 caret::train(
-  reformulate(eco_vars, response = "clutch"),
-  data = na.omit(train_clutch[, c("clutch", eco_vars)]),
+  reformulate(ecological_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", ecological_vars)]),
   method = "rf",
   metric = "RMSE",
   trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:length(eco_vars)),
+  tuneGrid = expand.grid(mtry = 1:length(ecological_vars)),
   ntree = 500) -> rf_eco
 
 rf_eco
@@ -754,6 +730,15 @@ model_comparison[order(-model_comparison[, "Rsquared"]), ]
 
 ```
 
+Comparing GLM and Random forest
+
+```{r comparing models}
+#|   include: false
+
+
+
+```
+
 # Results
 
 Results
@@ -761,7 +746,6 @@ Results
 # Discussion
 
 Discussion
-<<<<<<< HEAD
 
 ## Figures
 
@@ -913,4 +897,3 @@ For equations, the label is added manually by the code `{#eq-xxx}` after the end
 Sections can be tagged by ending their title with `{#sec-yyy}`.
 
 In all cases, the call to the reference is made by `@`.
-
