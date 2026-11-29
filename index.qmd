@@ -377,13 +377,11 @@ lizard_merged <- lizard_pred %>%
 # Removing NA
 # so all models are fitted and compared on exactly the same data
 data_mod <- droplevels(na.omit(lizard_merged)) 
-nrow(data_mod)                      # number of rows used
-length(unique(data_mod$Species))    # number of species
+nrow(data_mod)                      # number of rows used - 686
+length(unique(data_mod$Species))    # number of species - 307
 ```
 
 GLMs
-
-\@
 
 ```{r GLM}
 
@@ -411,7 +409,6 @@ formulas <- list(
   size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat +
                      temp_season + precip_season +
                      mean_annual_temp
-  
 )
 
 # Cross-validation
@@ -521,124 +518,94 @@ Random forest
 #|   include: false
 # Let's divide our df into env and ecological variables
 #environmental
-environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
+env_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
 
 #ecological
-ecological_vars <- c("Family","log_svl", "repro", "forage", "habitat")
+eco_vars <- c("Family","log_svl", "repro", "forage", "habitat")
 
 #all variables
-all_vars <- c(environmental_vars, ecological_vars)
+all_vars <- c(env_vars, eco_vars)
 
 # Now let's split our data into a training and test set
 set.seed(123)
 
-split_clutch <- group_initial_split(
-  data_mod,
-  group = Species,
-  prop = 0.75)
+# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This biit of code helps to straify our sampling by Species and Family so that the testing can run smoothly
+data_mod %>%
+  distinct(Family, Species) -> species_by_family
 
-train_clutch <- training(split_clutch)
-test_clutch <- testing(split_clutch)
+# Code very much written by AI
+species_by_family %>%
+  group_by(Family) %>% # Separates species by family
+  group_modify(~ {n <- nrow(.x) 
+  n_train <- if (n == 1) {1} else {min(n - 1, max(1, round(0.75 * n)))} # This code puts Family singletons into training, and if the Family has two or more species, splits 75:25
+  slice_sample(.x, n = n_train)}) %>%
+  ungroup() -> train_species
 
-# Tune the forest
-params_CV <- trainControl(method = "cv", verboseIter = FALSE, number = 10)
+# Training set
+train_clutch <- data_mod %>%
+  semi_join(train_species, by = c("Family", "Species"))
+
+#Testing set
+test_clutch <- data_mod %>%
+  anti_join(train_species, by = c("Family", "Species"))
+
+# Preparing folds - observations of the same species stay in a single fold, to reduce bias 
+species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
+params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
 
 
 ##Model 1 - only environmental
+caret::train(
+  reformulate(env_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", env_vars)]),
+  method = "rf",
+  metric = "RMSE", #for regression, not classification
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(env_vars)),
+  ntree = 500) -> rf_env
 
-randomForest(
-  reformulate(environmental_vars, response = "clutch"),
-  data = train_clutch,
-  ntree = 500, 
-  importance = TRUE) -> rf_env
+rf_env #mtry = 1, likely because our env variables are correlated
+plot(rf_env)
 
 # Predictions
 rf_env_predictions <- predict(rf_env, newdata = select(test_clutch, -clutch))
 
-# Check model performance (as regression)
 caret::postResample(
   pred = rf_env_predictions,
-  obs = test_clutch$clutch)
+  obs = test_clutch$clutch) -> metrics_env
 
 # Check variable importance
-varImpPlot(rf_env)
-
-#Tuning mtry
-caret::train(
-  reformulate(environmental_vars, response = "clutch"),
-  data = na.omit(train_clutch[, c("clutch", environmental_vars)]),
-  method = "rf",
-  metric = "RMSE", #for regression, not classification
-  trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:5),
-  ntree = 500) -> clutch_environment
-
-clutch_environment #mtry = 1, likely because our env variables are correlated
-plot(clutch_environment)
-
-M1_predictions <- predict(clutch_environment, newdata = test_clutch)
-
-caret::postResample(
-  pred = M1_predictions,
-  obs = test_clutch$clutch) -> metrics_env
+varImp(rf_env)
+plot(varImp(rf_env))
 
 
 ## Model 2 - just ecological variables
-randomForest(
-  reformulate(ecological_vars, response = "clutch"),
-  data = train_clutch,
-  ntree = 500,
-  importance = TRUE) ->  rf_eco
+caret::train(
+  reformulate(eco_vars, response = "clutch"),
+  data = na.omit(train_clutch[, c("clutch", eco_vars)]),
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(eco_vars)),
+  ntree = 500) -> rf_eco
 
-rf_eco_predictions <- predict(rf_eco, newdata = test_clutch)
+rf_eco
+plot(rf_eco)
+
+# Predictions for eco
+rf_eco_predictions <- predict(rf_eco, newdata = select(test_clutch, -clutch))
 
 # Check model performance (as regression)
 caret::postResample(
   pred = rf_eco_predictions,
-  obs = test_clutch$clutch)
-
-varImpPlot(rf_eco)
-
-# Train mtry
-caret::train(
-  reformulate(ecological_vars, response = "clutch"),
-  data = na.omit(train_clutch[, c("clutch", ecological_vars)]),
-  method = "rf",
-  metric = "RMSE",
-  trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:length(ecological_vars)),
-  ntree = 500) -> clutch_ecological
-
-clutch_ecological #mtry = 5
-plot(clutch_ecological)
-
-M2_predictions <- predict(clutch_ecological, newdata = test_clutch)
-
-caret::postResample(
-  pred = M2_predictions,
   obs = test_clutch$clutch) -> metrics_eco
+
+# Check variable importance
+varImp(rf_eco)
+plot(varImp(rf_eco))
 
 
 ## Model 3 - both environmental and ecological variables
-
-randomForest(
-  reformulate(all_vars, response = "clutch"),
-  data = train_clutch,
-  ntree = 500,
-  importance = TRUE) -> rf_all
-
-# Predictions
-rf_all_predictions <- predict(rf_all, newdata = test_clutch)
-
-# Check model performance (regression)
-caret::postResample(
-  pred = rf_all_predictions,
-  obs = test_clutch$clutch)
-
-# Variable importance
-varImpPlot(rf_all)
-
-# Tune mtry
 caret::train(
   reformulate(all_vars, response = "clutch"),
   data = train_clutch,
@@ -647,21 +614,22 @@ caret::train(
   trControl = params_CV,
   tuneGrid = expand.grid(
     mtry = 1:length(all_vars)),
-  ntree = 500) -> clutch_all
+  ntree = 500) -> rf_all
 
-# View optimized model
-clutch_all #mtry 9
+rf_all #mtry 7
+plot(rf_all)
 
-# Plot tuning results
-plot(clutch_all)
-
-# Predictions from tuned model
-M3_predictions <- predict(clutch_all, newdata = test_clutch)
+# Predictions
+rf_all_predictions <- predict(rf_all, newdata = select(test_clutch, -clutch))
 
 # Evaluate tuned model
 caret::postResample(
-  pred = M3_predictions,
+  pred = rf_all_predictions,
   obs = test_clutch$clutch) -> metrics_all
+
+# Variable importance
+varImp(rf_all)
+plot(varImp(rf_all))
 
 
 ## Comparing models
@@ -669,8 +637,6 @@ model_comparison <- rbind(
   Environmental = metrics_env,
   Ecological = metrics_eco,
   Combined = metrics_all)
-
-model_comparison
 
 # Highest R-squared first
 model_comparison[order(-model_comparison[, "Rsquared"]), ]
@@ -835,45 +801,3 @@ For equations, the label is added manually by the code `{#eq-xxx}` after the end
 Sections can be tagged by ending their title with `{#sec-yyy}`.
 
 In all cases, the call to the reference is made by `@`.
-
-# GitHub Action
-
-Create a file named `quarto_publish.yml` in the folder `.github/workflows` (to be created) to activate continuous integration:
-
-```         
-on:
-  push:
-    branches: [main, master]
-
-name: Render and Publish
-
-jobs:
-  build-deploy:
-    runs-on: macOS-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-      - name: Set up R
-        uses: r-lib/actions/setup-r@v2
-      - name: Set up Quarto
-        uses: quarto-dev/quarto-actions/setup@v2
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tinytex: true
-      - name: Install dependencies
-        run: |
-          options(pkgType = "binary")
-          options(install.packages.check.source = "no")
-          install.packages(c("rmarkdown", "knitr"))
-        shell: Rscript {0}
-      - name: Publish to GitHub Pages
-        uses: quarto-dev/quarto-actions/publish@v2
-        with:
-          path: index.qmd
-          target: gh-pages
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-```
