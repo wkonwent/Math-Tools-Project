@@ -22,7 +22,7 @@ keywords: [Lizard, Non-invasive methods, Generalised linear models, Random Fores
 # Bibliography
 reference-section-title: References
 bibliography: references.bib
-csl: apa-single-spaced.csl
+csl: https://raw.githubusercontent.com/citation-style-language/styles/master/apa-single-spaced.csl
 # Language
 lang: en-GB
 # Code options 
@@ -439,7 +439,7 @@ ecological_vars_no_fam <- c("log_svl", "repro", "forage", "habitat")
 #all variables
 all_vars <- c(environmental_vars, ecological_vars)
 
-# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This bit of code helps to stratify our sampling by Species and Family so that the testing can run smoothly
+# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This bit of code helps to straify our sampling by Species and Family so that the testing can run smoothly
 data_mod %>%
   distinct(Family, Species) -> species_by_family
 
@@ -460,13 +460,14 @@ train_clutch <- data_mod %>%
 test_clutch <- data_mod %>%
   anti_join(train_species, by = c("Family", "Species"))
 
-# Preparing folds - observations of the same species stay in a single fold
+# Preparing folds - observations of the same species stay in a single fold, to reduce bias 
 set.seed(123)
 species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
 params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
 
-```
 
+<<<<<<< HEAD
+=======
 ```{r}
 #| include: false
 for (i in seq_along(species_folds)) {
@@ -487,6 +488,7 @@ for (i in seq_along(species_folds)) {
     "\n"
   )
 }
+>>>>>>> 39c0287233486c6f2a5ed9db4ec7c807d327afd3
 ```
 
 ### **Generalised Linear Models**
@@ -498,6 +500,7 @@ Model complexity was increased by adding the studied set of variables (ecologica
 Interactions between body size and reproductive mode, latitude and reproductive mode, and latitude and habitat were also tested as extensions of the model with ecological variables and latitude.
 
 ```{r GLM}
+
 #| include: false
 
 # Look at the response
@@ -513,9 +516,11 @@ formulas <- list(
   size              = clutch ~ log_svl,
   eco               = clutch ~ log_svl + repro + forage + habitat,
   eco_clim          = clutch ~ log_svl + repro + forage + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
-  size_x_repro      = clutch ~ log_svl * repro + forage + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  #interactions
+  size_x_forage     = clutch ~ log_svl * forage + repro + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
   lat_x_repro       = clutch ~ log_svl + repro * abs_latitude + forage + habitat + temp_season + precip_season + mean_annual_temp, 
-  lat_x_hab         = clutch ~ log_svl + repro + forage + habitat * abs_latitude + temp_season + precip_season + mean_annual_temp,
+  hab_x_repro       = clutch ~ log_svl + repro * habitat + forage + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  #family
   size_fam          = clutch ~ log_svl + Family,
   eco_fam           = clutch ~ log_svl + Family + repro + forage + habitat,
   eco_clim_fam      = clutch ~ log_svl + Family + repro + forage + habitat +
@@ -624,44 +629,11 @@ anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F")
 #interactions
 anova(fits$eco_clim,     fits$size_x_repro,   test = "F")    # adding size x repro
 anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
-anova(fits$eco_clim,     fits$size_lat_x_hab, test = "F")    # adding latitude x habitat
-
-table(train_clutch$repro, train_clutch$habitat)   # every combination needs enough rows
-summary(cv_preds$lat_x_repro)   # look at the maximum: absurdly large predictions mean instability
-
-# ---------------------------------------------------------------------
-# TEST SET: used once, with the same metrics as the forests
-# ---------------------------------------------------------------------
-eval_glm <- function(fit) {
-  caret::postResample(
-    pred = predict(fit, newdata = test_clutch, type = "response"),
-    obs  = test_clutch$clutch)
-}
-
-# Best candidate chosen by cross-validation
-metrics_glm_best <- eval_glm(final)
-metrics_glm_best
-
-# GLMs with the SAME three predictor sets as the forests
-fit_glm <- function(vars) {
-  glm(reformulate(vars, response = "clutch"),
-      family = Gamma(link = "log"), data = train_clutch)
-}
-
-metrics_glm_env <- eval_glm(fit_glm(environmental_vars))
-metrics_glm_eco <- eval_glm(fit_glm(ecological_vars))
-metrics_glm_all <- eval_glm(fit_glm(all_vars))
-
-# Baseline: always predict the training mean (Rsquared is NA for a constant
-# prediction, that is expected)
-metrics_null <- suppressWarnings(caret::postResample(
-  pred = rep(mean(train_clutch$clutch), nrow(test_clutch)),
-  obs  = test_clutch$clutch))
-
+anova(fits$eco_clim,     fits$hab_x_repro, test = "F")    # adding latitude x habitat
 
 ```
 
-```{r plot comparision GMLs}
+```{r plot comparision GML}
 
 res <- results[order(results$MAE, decreasing = TRUE), ]
 
@@ -689,14 +661,14 @@ The same initial training and testing datasets and cross-validation were used ac
 set.seed(123)
 caret::train(
   reformulate(environmental_vars, response = "clutch"),
-  data = train_clutch,
+  data = na.omit(train_clutch[, c("clutch", environmental_vars)]),
   method = "rf",
   metric = "RMSE", #for regression, not classification
   trControl = params_CV,
   tuneGrid = expand.grid(mtry = 1:length(environmental_vars)),
   ntree = 500) -> rf_env
 
-rf_env #mtry = 1, likely because our env variables are highly correlated
+rf_env #mtry = 1, likely because our env variables are correlated
 plot(rf_env)
 
 # Predictions
@@ -722,7 +694,7 @@ caret::train(
   tuneGrid = expand.grid(mtry = 1:length(ecological_vars_no_fam)),
   ntree = 500) -> rf_eco_nf
 
-rf_eco_nf #mtry = 1 - because SVL is most important BY FAR
+rf_eco_nf
 plot(rf_eco_nf)
 
 # Predictions for eco
@@ -731,7 +703,7 @@ rf_eco_nf_predictions <- predict(rf_eco_nf, newdata = select(test_clutch, -clutc
 # Check model performance (as regression)
 caret::postResample(
   pred = rf_eco_nf_predictions,
-  obs = test_clutch$clutch) -> metrics_eco_nf #why is the prediction so much lower than our training metrics?
+  obs = test_clutch$clutch) -> metrics_eco_nf
 
 # Check variable importance
 varImp(rf_eco_nf) 
@@ -748,7 +720,7 @@ caret::train(
   tuneGrid = expand.grid(mtry = 1:length(ecological_vars)),
   ntree = 500) -> rf_eco
 
-rf_eco #mtry = 5
+rf_eco
 plot(rf_eco)
 
 # Predictions for eco
@@ -763,7 +735,7 @@ caret::postResample(
 varImp(rf_eco)
 plot(varImp(rf_eco))
 
-# Our metrics for eco with family are much better than without, so we will keep family in
+#our metrics for eco with family are much better than without, so we will keep family in
 
 
 ## Model 4 - both environmental and ecological variables
@@ -784,7 +756,7 @@ plot(rf_all)
 # Predictions
 rf_all_predictions <- predict(rf_all, newdata = select(test_clutch, -clutch))
 
-# Check model performance (as regression)
+# Evaluate tuned model
 caret::postResample(
   pred = rf_all_predictions,
   obs = test_clutch$clutch) -> metrics_all
@@ -794,70 +766,15 @@ varImp(rf_all)
 plot(varImp(rf_all))
 
 
-## Model 5 - based on GLM results, do a model with size only
-set.seed(123)
-caret::train(
-  clutch ~ log_svl,
-  data = train_clutch,
-  method = "rf",
-  metric = "RMSE",
-  trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1),
-  ntree = 500) -> rf_size
-
-rf_size
-
-# Predictions
-rf_size_predictions <- predict(rf_size, newdata = select(test_clutch, -clutch))
-
-# Check model performance (as regression)
-caret::postResample(
-  pred = rf_size_predictions,
-  obs = test_clutch$clutch) -> metrics_size
-
-metrics_size
-
-
-## Model 6 - and size and family
-
-set.seed(123)
-caret::train(
-  clutch ~ log_svl + Family,
-  data = train_clutch,
-  method = "rf",
-  metric = "RMSE",
-  trControl = params_CV,
-  tuneGrid = expand.grid(mtry = 1:2),
-  ntree = 500) -> rf_size_fam
-
-rf_size_fam
-
-# Predictions
-rf_size_fam_predictions <- predict(rf_size_fam, newdata = select(test_clutch, -clutch))
-
-# Check model performance (as regression)
-caret::postResample(
-  pred = rf_size_fam_predictions,
-  obs = test_clutch$clutch) -> metrics_size_fam
-
-metrics_size_fam
-
-# Variable importance
-varImp(rf_size_fam) 
-plot(varImp(rf_size_fam))
-
-
 ## Comparing models
 model_comparison <- rbind(
-  Size = metrics_size,
-  Size_Family = metrics_size_fam,
   Environmental = metrics_env,
-  Ecological = metrics_eco,       # with Family
-  Ecological_nf = metrics_eco_nf, # without Family
+  Ecological = metrics_eco,
+  Ecological_nf = metrics_eco_nf,
   Combined = metrics_all)
 
 # Highest R-squared first
-model_comparison[order(model_comparison[, "MAE"]), ]
+model_comparison[order(-model_comparison[, "Rsquared"]), ]
 
 ```
 
@@ -876,28 +793,41 @@ These differences in approach might impact the results; therefore, the compariso
 ```{r comparing models}
 #| include: false
 
-## Comparing all GLM and random forest models
-
-# Combine performance metrics
-model_comparison <- rbind(
-  # GLMs
-  GLM_Best       = metrics_glm_best,
-  GLM_Environmental = metrics_glm_env,
-  GLM_Ecological = metrics_glm_eco,
-  GLM_Combined   = metrics_glm_all,
-  # Random forests
-  RF_Size_Family = metrics_size_fam,
+# Combine all model results
+model_comparison_all <- rbind(
+  GLM = glm_comparison,
   RF_Environmental = metrics_env,
-  RF_Ecological  = metrics_eco,
-  RF_Combined    = metrics_all)
+  RF_Ecological = metrics_eco,
+  RF_Ecological_nf = metrics_eco_nf,
+  RF_Combined = metrics_all)
 
-# Convert to data frame and add model names
-model_comparison <- as.data.frame(model_comparison) %>%
-  tibble::rownames_to_column("Model") %>%
-  arrange(RMSE)
+# Order by R-squared
+model_comparison_all[
+  order(-model_comparison_all[, "Rsquared"]),]
 
-# Display results
-model_comparison
+# Plot!
+
+# Convert the comparison table into a df
+model_comparison_all %>%
+  as.data.frame() %>%
+  rownames_to_column("Model") %>%
+  pivot_longer(
+    cols = c(RMSE, Rsquared, MAE),
+    names_to = "Metric",
+    values_to = "Value") -> comparison_long
+
+# Plot
+ggplot(comparison_long,
+       aes(x = reorder(Model, Value),
+           y = Value,
+           fill = Model)) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~Metric, scales = "free", ncol = 1) +
+  coord_flip() +
+  theme_bw() +
+  labs(x = NULL,
+       y = "Performance",
+       title = "Comparison of GLM and Random Forest models")
 
 
 ```
