@@ -440,7 +440,6 @@ for (i in seq_along(species_folds)) {
 }
 ```
 
-
 GLMs
 
 ```{r GLM}
@@ -806,19 +805,28 @@ Comparing GLM and Random forest
 ```{r comparing models}
 #| include: false
 
-# Compare GLMs vs random forests 
-model_comparison_all <- rbind(
-  Null              = metrics_null,
-  GLM_Environmental = metrics_glm_env,
-  GLM_Ecological    = metrics_glm_eco,
-  GLM_Combined      = metrics_glm_all,
-  GLM_Best          = metrics_glm_best,
-  RF_Environmental  = metrics_env,
-  RF_Ecological     = metrics_eco,
-  RF_Combined       = metrics_all)
+## Comparing all GLM and random forest models
 
-# Ordered by MAE
-model_comparison_all[order(model_comparison_all[, "MAE"]), ]
+# Combine performance metrics
+model_comparison <- rbind(
+  # GLMs
+  GLM_Best       = metrics_glm_best,
+  GLM_Environmental = metrics_glm_env,
+  GLM_Ecological = metrics_glm_eco,
+  GLM_Combined   = metrics_glm_all,
+  # Random forests
+  RF_Size_Family = metrics_size_fam,
+  RF_Environmental = metrics_env,
+  RF_Ecological  = metrics_eco,
+  RF_Combined    = metrics_all)
+
+# Convert to data frame and add model names
+model_comparison <- as.data.frame(model_comparison) %>%
+  tibble::rownames_to_column("Model") %>%
+  arrange(RMSE)
+
+# Display results
+model_comparison
 
 
 ```
