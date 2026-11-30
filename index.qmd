@@ -179,7 +179,7 @@ The word clutch is used to describe both eggs and embryos (litters).
 Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south).
 Latitudes above and below these limits were considered temperate.
 In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020.
-Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS [@qgisgeo2026], geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ## Analyses
 
@@ -316,8 +316,7 @@ lizard_pred <- data.frame(
   precip_season           = lizard$precip_seasonality,
   annual_precip           = lizard$annual_precip,
   mean_annual_temp        = lizard$mean_annual_temperature,
-  Family                  = lizard$Family
-)
+  Family                  = lizard$Family)
 
 
 ```
@@ -328,23 +327,20 @@ lizard_pred <- data.frame(
 
 data_HAC <- lizard_pred %>%
   filter(
-    !is.na(habitat)
-  )
+    !is.na(habitat))
 
 #average traits
 habitat_means <- data_HAC %>%
   group_by(habitat) %>%
   summarise(
-    across(where(is.numeric), ~ mean(.x, na.rm = TRUE))
-  )
+    across(where(is.numeric), ~ mean(.x, na.rm = TRUE)))
 
 #calculate distance, scale
 habitat_matrix <- habitat_means %>%
   column_to_rownames("habitat")
 habitat_scaled <- scale(habitat_matrix)
 habitat_dist <- dist(
-  habitat_scaled
-)
+  habitat_scaled)
 
 #HAC
 result_HAC <- hclust(
@@ -355,8 +351,7 @@ plot(
   result_HAC,
   main = "Hierarchical clustering of lizard habitats",
   xlab = "Habitat type",
-  ylab = "Dissimilarity"
-)
+  ylab = "Dissimilarity")
 
 rect.hclust(result_HAC, k = 3, border = "red")
 
@@ -367,12 +362,10 @@ lizard_merged <- lizard_pred %>%
   mutate(
     habitat = case_when(
       habitat %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
-      habitat %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",
-    )
-  )
+      habitat %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",))
 ```
 
-```{r data modification - remove NA}
+```{r data modification - remove NAs}
 #| include: false
 # Removing NA
 # so all models are fitted and compared on exactly the same data
@@ -399,18 +392,25 @@ length(unique(data_mod$Species))    # number of species - 307
 # table(data_mod$Family)    # new family categories
 
 # Predictor sets
+
 #environmental
 environmental_vars <- c("mean_annual_temp", "annual_precip", "precip_season", "temp_season", "abs_latitude")
+
 #ecological
 ecological_vars <- c("Family","log_svl", "repro", "forage", "habitat")
+
+#eco no family
+ecological_vars_no_fam <- c("log_svl", "repro", "forage", "habitat")
+
 #all variables
 all_vars <- c(environmental_vars, ecological_vars)
 
-# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This biit of code helps to straify our sampling by Species and Family so that the testing can run smoothly
+# Our issue is that we have a lot of singletons for Species and Family, or even those with very few observations, which makes issues when we have a family in our test set that was not present in our training set. This bit of code helps to straify our sampling by Species and Family so that the testing can run smoothly
 data_mod %>%
   distinct(Family, Species) -> species_by_family
 
 # This code bit very much written by AI
+set.seed(123)
 species_by_family %>%
   group_by(Family) %>% # Separates species by family
   group_modify(~ {n <- nrow(.x) 
@@ -427,6 +427,7 @@ test_clutch <- data_mod %>%
   anti_join(train_species, by = c("Family", "Species"))
 
 # Preparing folds - observations of the same species stay in a single fold, to reduce bias 
+set.seed(123)
 species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
 params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
 
@@ -641,6 +642,7 @@ Random forest
 #| include: false
 
 ##Model 1 - only environmental
+set.seed(123)
 caret::train(
   reformulate(environmental_vars, response = "clutch"),
   data = na.omit(train_clutch[, c("clutch", environmental_vars)]),
@@ -665,10 +667,37 @@ varImp(rf_env)
 plot(varImp(rf_env))
 
 
-## Model 2 - just ecological variables
+## Model 2 - ecological variables, no family
+set.seed(123)
+caret::train(
+  reformulate(ecological_vars_no_fam, response = "clutch"),
+  data = train_clutch,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:length(ecological_vars_no_fam)),
+  ntree = 500) -> rf_eco_nf
+
+rf_eco_nf
+plot(rf_eco_nf)
+
+# Predictions for eco
+rf_eco_nf_predictions <- predict(rf_eco_nf, newdata = select(test_clutch, -clutch))
+
+# Check model performance (as regression)
+caret::postResample(
+  pred = rf_eco_nf_predictions,
+  obs = test_clutch$clutch) -> metrics_eco_nf
+
+# Check variable importance
+varImp(rf_eco_nf) 
+plot(varImp(rf_eco_nf)) #log_svl BY FAR
+
+## Model 3 - ecological variables, with family
+set.seed(123)
 caret::train(
   reformulate(ecological_vars, response = "clutch"),
-  data = na.omit(train_clutch[, c("clutch", ecological_vars)]),
+  data = train_clutch,
   method = "rf",
   metric = "RMSE",
   trControl = params_CV,
@@ -690,8 +719,11 @@ caret::postResample(
 varImp(rf_eco)
 plot(varImp(rf_eco))
 
+#our metrics for eco with family are much better than without, so we will keep family in
 
-## Model 3 - both environmental and ecological variables
+
+## Model 4 - both environmental and ecological variables
+set.seed(123)
 caret::train(
   reformulate(all_vars, response = "clutch"),
   data = train_clutch,
@@ -702,7 +734,7 @@ caret::train(
     mtry = 1:length(all_vars)),
   ntree = 500) -> rf_all
 
-rf_all #mtry 7
+rf_all #mtry 8
 plot(rf_all)
 
 # Predictions
@@ -722,6 +754,7 @@ plot(varImp(rf_all))
 model_comparison <- rbind(
   Environmental = metrics_env,
   Ecological = metrics_eco,
+  Ecological_nf = metrics_eco_nf,
   Combined = metrics_all)
 
 # Highest R-squared first
@@ -734,6 +767,41 @@ Comparing GLM and Random forest
 ```{r comparing models}
 #| include: false
 
+# Combine all model results
+model_comparison_all <- rbind(
+  GLM = glm_comparison,
+  RF_Environmental = metrics_env,
+  RF_Ecological = metrics_eco,
+  RF_Ecological_nf = metrics_eco_nf,
+  RF_Combined = metrics_all)
+
+# Order by R-squared
+model_comparison_all[
+  order(-model_comparison_all[, "Rsquared"]),]
+
+# Plot!
+
+# Convert the comparison table into a df
+model_comparison_all %>%
+  as.data.frame() %>%
+  rownames_to_column("Model") %>%
+  pivot_longer(
+    cols = c(RMSE, Rsquared, MAE),
+    names_to = "Metric",
+    values_to = "Value") -> comparison_long
+
+# Plot
+ggplot(comparison_long,
+       aes(x = reorder(Model, Value),
+           y = Value,
+           fill = Model)) +
+  geom_col(show.legend = FALSE) +
+  facet_wrap(~Metric, scales = "free", ncol = 1) +
+  coord_flip() +
+  theme_bw() +
+  labs(x = NULL,
+       y = "Performance",
+       title = "Comparison of GLM and Random Forest models")
 
 
 ```
