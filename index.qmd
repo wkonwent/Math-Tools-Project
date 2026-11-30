@@ -459,30 +459,6 @@ set.seed(123)
 species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
 params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
 
-
-<<<<<<< HEAD
-=======
-```{r}
-#| include: false
-for (i in seq_along(species_folds)) {
-
-  idx <- species_folds[[i]]
-
-  fit_data <- train_clutch[idx, ]
-  test <- train_clutch[-idx, ]
-
-  unseen <- !(test$Family %in% fit_data$Family)
-
-  cat(
-    "Fold:", i,
-    "| Unseen families:", 
-    length(unique(test$Family[unseen])),
-    "| Unseen observations:",
-    sum(unseen),
-    "\n"
-  )
-}
->>>>>>> 39c0287233486c6f2a5ed9db4ec7c807d327afd3
 ```
 
 ### **Generalised Linear Models**
@@ -495,12 +471,10 @@ Interactions between body size and reproductive mode, latitude and reproductive 
 
 ```{r GLM}
 
-#| include: false
+#| #include: false
 
 # Look at the response
-summary(data_mod$clutch)
 hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
-tail(sort(data_mod$clutch))
 # Clutch size here is a mean (many non-integer values), always positive and
 # right-skewed -> Gamma family with a log link
 
@@ -568,14 +542,15 @@ for (model_name in names(formulas)) {
   cv_preds[[model_name]] <- pred
 
   results <- rbind(results, data.frame(
-    model = model_name,
-    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
-    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    R2    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
+    model       = model_name,
+    MAE         = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
+    RMSE        = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
+    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
   ))
 }
 
-results[order(results$MAE), ]
+results <- results[order(results$MAE), ]
+results
 
 # Pick the best model (lowest cross-validated MAE, training set only)
 best_name <- results$model[which.min(results$MAE)]
@@ -621,9 +596,10 @@ anova(fits$size,         fits$size_fam,       test = "F")
 anova(fits$eco,          fits$eco_fam,        test = "F")    
 anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F") 
 #interactions
-anova(fits$eco_clim,     fits$size_x_repro,   test = "F")    # adding size x repro
+anova(fits$eco_clim,     fits$size_x_forage,  test = "F")    # adding size x forage
 anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
-anova(fits$eco_clim,     fits$hab_x_repro, test = "F")    # adding latitude x habitat
+anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding latitude x habitat
+
 
 ```
 
@@ -789,7 +765,7 @@ These differences in approach might impact the results; therefore, the compariso
 
 # Combine all model results
 model_comparison_all <- rbind(
-  GLM = glm_comparison,
+  GLM = results,
   RF_Environmental = metrics_env,
   RF_Ecological = metrics_eco,
   RF_Ecological_nf = metrics_eco_nf,
