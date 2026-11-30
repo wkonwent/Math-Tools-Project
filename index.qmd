@@ -419,6 +419,28 @@ params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FA
 
 ```
 
+```{r}
+for (i in seq_along(species_folds)) {
+
+  idx <- species_folds[[i]]
+
+  fit_data <- train_clutch[idx, ]
+  test <- train_clutch[-idx, ]
+
+  unseen <- !(test$Family %in% fit_data$Family)
+
+  cat(
+    "Fold:", i,
+    "| Unseen families:", 
+    length(unique(test$Family[unseen])),
+    "| Unseen observations:",
+    sum(unseen),
+    "\n"
+  )
+}
+```
+
+
 GLMs
 
 ```{r GLM}
@@ -435,18 +457,15 @@ tail(sort(data_mod$clutch))
 formulas <- list(
   null              = clutch ~ 1,    # baseline
   size              = clutch ~ log_svl,
-  size_eco          = clutch ~ log_svl + repro + forage + habitat,
-  size_eco_lat      = clutch ~ log_svl + repro + forage + habitat + abs_latitude,
-  size_eco_clim     = clutch ~ log_svl + repro + forage + habitat + temp_season +
-                               precip_season + mean_annual_temp,
-  size_x_repro      = clutch ~ log_svl * repro + forage + habitat + abs_latitude,
-  lat_x_repro       = clutch ~ log_svl + forage + habitat + repro * abs_latitude,
-  size_lat_x_hab    = clutch ~ log_svl + repro + forage + habitat + abs_latitude * habitat,
+  eco               = clutch ~ log_svl + repro + forage + habitat,
+  eco_clim          = clutch ~ log_svl + repro + forage + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  size_x_repro      = clutch ~ log_svl * repro + forage + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  lat_x_repro       = clutch ~ log_svl + repro * abs_latitude + forage + habitat + temp_season + precip_season + mean_annual_temp, 
+  lat_x_hab         = clutch ~ log_svl + repro + forage + habitat * abs_latitude + temp_season + precip_season + mean_annual_temp,
   size_fam          = clutch ~ log_svl + Family,
-  size_fam_eco      = clutch ~ log_svl + Family + repro + forage + habitat,
-  size_fam_eco_lat  = clutch ~ log_svl + Family + repro + forage + habitat + abs_latitude,
-  size_fam_eco_clim = clutch ~ log_svl + Family + repro + forage + habitat +
-                               temp_season + precip_season + mean_annual_temp
+  eco_fam           = clutch ~ log_svl + Family + repro + forage + habitat,
+  eco_clim_fam      = clutch ~ log_svl + Family + repro + forage + habitat +
+                               temp_season + precip_season + mean_annual_temp + abs_latitude
 )
 
 # Cross-validation INSIDE the training set
@@ -542,13 +561,16 @@ fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = train_clutch)
 
 # Does each step improve the fit?
 anova(fits$null,         fits$size,           test = "F")    # adding body size
-anova(fits$size,         fits$size_eco,       test = "F")    # adding repro + foraging + habitat
-anova(fits$size_eco,     fits$size_eco_lat,   test = "F")    # adding absolute latitude
-anova(fits$size_eco,     fits$size_eco_clim,  test = "F")    # adding climate
-anova(fits$size_eco,     fits$size_fam_eco,   test = "F")    # adding family
-anova(fits$size_eco_lat, fits$size_x_repro,   test = "F")    # adding size x repro
-anova(fits$size_eco_lat, fits$lat_x_repro,    test = "F")    # adding latitude x repro
-anova(fits$size_eco_lat, fits$size_lat_x_hab, test = "F")    # adding latitude x habitat
+anova(fits$size,         fits$eco,            test = "F")    # adding repro + foraging + habitat
+anova(fits$eco,          fits$eco_clim,       test = "F")    # adding climate
+#adding family
+anova(fits$size,         fits$size_fam,       test = "F") 
+anova(fits$eco,          fits$eco_fam,        test = "F")    
+anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F") 
+#interactions
+anova(fits$eco_clim,     fits$size_x_repro,   test = "F")    # adding size x repro
+anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
+anova(fits$eco_clim,     fits$size_lat_x_hab, test = "F")    # adding latitude x habitat
 
 table(train_clutch$repro, train_clutch$habitat)   # every combination needs enough rows
 summary(cv_preds$lat_x_repro)   # look at the maximum: absurdly large predictions mean instability
