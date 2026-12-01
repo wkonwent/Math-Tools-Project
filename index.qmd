@@ -604,8 +604,7 @@ anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F")
 #interactions
 anova(fits$eco_clim,     fits$size_x_forage,  test = "F")    # adding size x forage
 anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
-anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding latitude x habitat
-
+anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding habitat x repro
 
 ```
 
@@ -767,7 +766,7 @@ In contrast, random forest splits the tree based on other observations rather th
 These differences in approach might impact the results; therefore, the comparison might be biased.
 
 ```{r comparing models}
-#| include: false
+#| #include: false
 
 # Combine all model results
 model_comparison_all <- rbind(
@@ -807,6 +806,98 @@ ggplot(comparison_long,
 
 
 ```
+
+```{r comparing models AI}
+
+eval_glm <- function(fit) {
+  caret::postResample(
+    pred = predict(fit, newdata = test_clutch, type = "response"),
+    obs  = test_clutch$clutch)
+}
+
+fit_glm <- function(vars) {
+  glm(reformulate(vars, response = "clutch"),
+      family = Gamma(link = "log"), data = train_clutch)
+}
+
+# GLMs with the SAME predictor sets as the forests
+glm_test <- rbind(
+  GLM_Environmental = eval_glm(fit_glm(environmental_vars)),
+  GLM_Ecological_nf = eval_glm(fit_glm(ecological_vars_no_fam)),
+  GLM_Ecological    = eval_glm(fit_glm(ecological_vars)),
+  GLM_Combined      = eval_glm(fit_glm(all_vars))
+)
+
+# The candidates chosen by cross-validation in the GLM chunk
+glm_best_test <- rbind(
+  GLM_Best          = eval_glm(fits[[best_name]]),
+  GLM_Best_no_fam   = eval_glm(fits[[best_nofam]])
+)
+
+# Forests (already evaluated on the test set)
+rf_test <- rbind(
+  RF_Environmental = metrics_env,
+  RF_Ecological_nf = metrics_eco_nf,
+  RF_Ecological    = metrics_eco,
+  RF_Combined      = metrics_all
+)
+
+# CHECK: the three tables must have the same columns in the same order
+colnames(glm_test); colnames(glm_best_test); colnames(rf_test)
+
+model_comparison_all <- rbind(glm_test, glm_best_test, rf_test)
+
+# Lowest MAE first
+model_comparison_all[order(model_comparison_all[, "MAE"]), ]
+
+# ---------------------------------------------------------------------
+# 2. Plot (ordered by MAE, coloured by type of model)
+# ---------------------------------------------------------------------
+comparison_long <- model_comparison_all %>%
+  as.data.frame() %>%
+  rownames_to_column("Model") %>%
+  pivot_longer(cols = c(RMSE, Rsquared, MAE),
+               names_to = "Metric", values_to = "Value") %>%
+  mutate(Type = ifelse(grepl("^RF", Model), "Random forest", "GLM"))
+
+# Order the models by MAE (best at the top after coord_flip)
+model_order <- rownames(model_comparison_all)[order(model_comparison_all[, "MAE"])]
+comparison_long$Model <- factor(comparison_long$Model, levels = rev(model_order))
+
+ggplot(comparison_long, aes(x = Model, y = Value, fill = Type)) +
+  geom_col() +
+  facet_wrap(~Metric, scales = "free", ncol = 1) +
+  coord_flip() +
+  theme_bw() +
+  labs(x = NULL, y = "Performance on the test set",
+       title = "Comparison of GLM and Random Forest models")
+
+# ---------------------------------------------------------------------
+# 3. Interactions: recalculate the numbers for the Results text
+#    (all three interaction models extend eco_clim)
+#    Negative percentage = lower error than eco_clim = improvement
+# ---------------------------------------------------------------------
+inter <- c("eco_clim", "size_x_forage", "lat_x_repro", "hab_x_repro")
+tab_inter <- results[results$model %in% inter, c("model", "MAE", "RMSE", "Rsquared")]
+mae_ref <- tab_inter$MAE[tab_inter$model == "eco_clim"]
+tab_inter$percent_vs_eco_clim <- (tab_inter$MAE - mae_ref) / mae_ref * 100
+tab_inter
+
+# ---------------------------------------------------------------------
+# 4. Is the best mtry at the edge of the tuning grid?
+#    caret expands factors into dummy columns, so the real number of
+#    predictor columns can be larger than length(all_vars)
+# ---------------------------------------------------------------------
+length(all_vars)               # the grid goes up to this value
+length(rf_all$coefnames)       # real number of predictor columns
+rf_all$bestTune                # chosen mtry: if it is the maximum of the grid, extend the grid
+
+# Reset margins after the base R barplot
+par(mar = c(5, 4, 4, 2) + 0.1)
+
+
+```
+
 
 # Discussion
 
