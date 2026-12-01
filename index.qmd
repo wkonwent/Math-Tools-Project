@@ -192,6 +192,8 @@ Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (refer
 
 ## Analyses
 
+All analyses were performed in R version 4.5.2 (R core team). 
+
 ```{r exploratory data analysis - first look}
 #| include: false
 
@@ -304,10 +306,6 @@ lizard %>%
 #the climate data are also correlated, but we want to keep them because that's what has been done in previous literature
 
 ```
-
-## **Analyses**
-
-All analyses were performed in R version 4.5.2 (R core team). 
 
 ### Data cleaning and manipulation
 
@@ -909,7 +907,7 @@ Despite these significant improvements in model fit, predictive performance rema
 Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
 Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
 
-### Random Forests
+## Random Forests
 
 The random forest models showed that a combination of environmental, ecological and taxonomic (Family) variables was best able to predict mean clutch size in a population (Table 1; MAE = 1.37, R\^2 = 0.44).
 The model containing ecological variables and family was the next best (MAE = 1.38, R\^2 = 0.41), and the model identified as the best GLM model, or size and family, was third best for random forest (MAE = 1.64, R\^2 = 0.35).
@@ -1008,6 +1006,25 @@ ggplot(comparison_long, aes(x = Model, y = Value, fill = Type)) +
   labs(x = NULL, y = "Performance on the test set",
        title = "Comparison of GLM and Random Forest models")
 
+```
+
+```{r comparing models, significance}
+## Check if the top 5 models are significantly different from one another
+
+# Pick the top 5 models
+top3 <- c(
+  "GLM_Combined",
+  "GLM_Best",
+  "GLM_Ecological"
+)
+
+# Calculate absolute errors
+errors <- abs(
+  sweep(predictions[, top3], 1, observed, "-")
+)
+
+# Pairwise MAE differences
+combn(top3, 2, simplify = FALSE)
 ```
 
 # Discussion
