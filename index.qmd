@@ -800,33 +800,6 @@ In contrast, random forest splits the tree based on other observations rather th
 These differences in approach might impact the results; therefore, the comparison might be biased.
 
 ```{r comparing models}
-#| #include: false
-
-# First need to transform GLM results to match RF
-metrics_glm_size <- results[results$model == "size", c("MAE", "RMSE", "Rsquared")]
-metrics_glm_size_fam <- results[results$model == "size_fam", c("MAE", "RMSE", "Rsquared")]
-metrics_glm_eco <- results[results$model == "eco", c("MAE", "RMSE", "Rsquared")]
-metrics_glm_eco_fam <- results[results$model == "eco_fam", c("MAE", "RMSE", "Rsquared")]
-metrics_glm_all <- results[results$model == "eco_clim_fam", c("MAE", "RMSE", "Rsquared")]
-
-# Re-order the rf to match the glm
-glm_comparison <- rbind(
-  GLM_Size        = metrics_glm_size,
-  GLM_Size_Family = metrics_glm_size_fam,
-  GLM_Ecological  = metrics_glm_eco,
-  GLM_Eco_Family  = metrics_glm_eco_fam,
-  GLM_Combined    = metrics_glm_all)[, c("MAE", "RMSE", "Rsquared")]
-
-# Join GLM and RF 
-model_comparison_all <- rbind(glm_comparison, model_comparison_rf)
-
-model_comparison_all
-model_comparison_all[order(model_comparison_all[, "MAE"]), ]
-
-
-```
-
-```{r comparing models}
 
 eval_glm <- function(fit) {
   caret::postResample(
@@ -889,7 +862,6 @@ ggplot(comparison_long, aes(x = Model, y = Value, fill = Type)) +
   theme_bw() +
   labs(x = NULL, y = "Performance on the test set",
        title = "Comparison of GLM and Random Forest models")
-
 
 ```
 
