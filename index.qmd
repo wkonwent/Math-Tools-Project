@@ -558,12 +558,16 @@ for (model_name in names(formulas)) {
   pred[pred_df$row] <- pred_df$pred
   cv_preds[[model_name]] <- pred
 
+  # Calculate metrics using caret
+  metrics <- caret::postResample(
+    pred = pred,
+    obs = train_clutch$clutch
+  )
+
   results <- rbind(results, data.frame(
-    model = model_name,
-    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
-    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
-  ))
+  model = model_name,
+  t(metrics)
+))
 }
 
 results[order(results$MAE), ]
