@@ -188,6 +188,8 @@ Latitudes above and below these limits were considered temperate.
 In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase \[\@karger2017\] following the work of \@meiri2020.
 Based on the findings of both \@meiri2020 and \@mesquita2016, and using QGIS \[\@qgisgeo2026\], geographic coordinates were used to extract four climatic variables for each population (@fig-map): mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
+All analyses were performed in R version 4.5.2 (R core team). 
+
 ```{r exploratory data analysis - first look}
 #| include: false
 
@@ -301,22 +303,11 @@ lizard %>%
 
 ```
 
+
 ## Analyses
 
 ### **Data modifications**
 
-Variables were selected for further analyses based on their relative independence and relevance to the research questions.
-Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\>0.8).
-This high correlation suggests that either could be used, depending on data availability.
-As adult female SVL had the most complete dataset, this was retained and subsequently log-transfomed due to biological scaling and the disproportionate influence of very large individuals.
-We retained adult female SVL for the analyses, as the dataset was the most complete.
-Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
-High correlation was found between some climatic variables, though all were retained, as per the literature (ref).
-Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power.
-With respect to the research question, offspring size, RCM, and clutch frequency were excluded to avoid lethal research methods.
-Family was added in some of the models because, as illustrated by Mesquita et al. (2016), phylogeny has a strong influence on reproductive traits.
-Genus was removed due to nesting.
-Remaining variables for analyses include: family, species, clutch size, reproductive mode, foraging mode, habitat, absolute latitude, temperature seasonality, precipitation seasonality, mean annual precipitation, and mean annual temperature. 
 
 Severe imbalance within some variables has been addressed by performing merges where appropriate.
 Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
@@ -629,12 +620,16 @@ for (model_name in names(formulas)) {
   pred[pred_df$row] <- pred_df$pred
   cv_preds[[model_name]] <- pred
 
+  # Calculate metrics using caret
+  metrics <- caret::postResample(
+    pred = pred,
+    obs = train_clutch$clutch
+  )
+
   results <- rbind(results, data.frame(
-    model = model_name,
-    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
-    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
-  ))
+  model = model_name,
+  t(metrics)
+))
 }
 
 results[order(results$MAE), ]
@@ -880,7 +875,46 @@ Despite these significant improvements in model fit, predictive performance rema
 Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
 Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
 
+<<<<<<< HEAD
+## Random Forests
+
+The random forest models showed that a combination of environmental, ecological and taxonomic (Family) variables was best able to predict mean clutch size in a population (Table 1; MAE = 1.37, R\^2 = 0.44).
+The model containing ecological variables and family was the next best (MAE = 1.38, R\^2 = 0.41), and the model identified as the best GLM model, or size and family, was third best for random forest (MAE = 1.64, R\^2 = 0.35).
+The model including ecological variables but no family was worse at predicting clutch size, and the model with only environmental variables was worst of all. 
+
+::: {#tbl-rf}
+```{r}
+#| label: random forest table
+
+model_comparison_rf %>%
+  as.data.frame() %>%
+  rownames_to_column(var = "Model") %>%
+  arrange(MAE) %>%
+  mutate(across(c(RMSE, Rsquared, MAE), ~ round(.x, 2))) %>%
+  gt() %>%
+  cols_label(
+    Model = "Model",
+    RMSE = "RMSE",
+    Rsquared = "R²",
+    MAE = "MAE") -> rf_table
+
+if (knitr::is_latex_output()) {
+  # Reduce font size in PDF output
+  rf_table %>%
+    opt_table_font(size = px(9))
+} else {
+  # Simply print the table
+  rf_table}
+```
+
+Table showing results of random forest models.
+:::
+
+```{r comparing models }
+#| echo: false
+=======
 ```{r comparing models}
+>>>>>>> 978b0f4c09c1438439d7f8e1f8c6d0b450669e9d
 
 eval_glm <- function(fit) {
   caret::postResample(
@@ -944,6 +978,25 @@ ggplot(comparison_long, aes(x = Model, y = Value, fill = Type)) +
   labs(x = NULL, y = "Performance on the test set",
        title = "Comparison of GLM and Random Forest models")
 
+```
+
+```{r comparing models, significance}
+## Check if the top 5 models are significantly different from one another
+
+# Pick the top 5 models
+top3 <- c(
+  "GLM_Combined",
+  "GLM_Best",
+  "GLM_Ecological"
+)
+
+# Calculate absolute errors
+errors <- abs(
+  sweep(predictions[, top3], 1, observed, "-")
+)
+
+# Pairwise MAE differences
+combn(top3, 2, simplify = FALSE)
 ```
 
 # Discussion
