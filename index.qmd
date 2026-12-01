@@ -178,8 +178,15 @@ Source: [@mesquita2015; @qgisgeo2026; @karger2017]
 
 ## Data
 
-
-The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature. Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations. With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial). The word clutch is used to describe both eggs and embryos (litters). Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south). Latitudes above and below these limits were considered temperate. In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+The data used for this report come from @mesquita2015, and are a continuation of the work by @mesquita2016 based on this same dataset, as well as the larger body of work by @meiri2020.
+The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
+Because a large portion of the data (about 35%) were drawn from existing literature, the full set of variables is not complete for all populations.
+With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (cm\^3) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (semiaquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
+The word clutch is used to describe both eggs and embryos (litters).
+Distribution was derived from latitude of the population, with tropical designated from 23.57 north to -23.57 south).
+Latitudes above and below these limits were considered temperate.
+In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate datatbase (reference) following the work of @meiri2020.
+Based on the findings of both @meiri2020 and @mesquita2016 and using QGIS (reference), geographic coordinates were used to extract four climatic variables for each population (Figure 1): mean annual temperature (BIO!), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ## Analyses
 
@@ -364,67 +371,61 @@ habitat_scaled <- scale(habitat_matrix)
 habitat_dist <- dist(
   habitat_scaled)
 
-# Compare linkage methods
+#compare linkage methods
 result_HAC_ward <- hclust(habitat_dist, method = "ward.D2")
 result_HAC_single <- hclust(habitat_dist, method = "single")
 result_HAC_complete <- hclust(habitat_dist, method = "complete")
 result_HAC_average <- hclust(habitat_dist, method = "average")
 
-# Compare dendrograms
+#compare dendrograms
 plot(
   result_HAC_ward,
   main = "Hierarchical clustering of lizard habitats - Ward linkage",
   xlab = "Habitat type",
-  ylab = "Dissimilarity",
-  cex = 0.7)
+  ylab = "Dissimilarity")
 
 plot(
   result_HAC_single,
   main = "Hierarchical clustering of lizard habitats - Single linkage",
   xlab = "Habitat type",
-  ylab = "Dissimilarity",
-  cex = 0.7)
+  ylab = "Dissimilarity")
 
 plot(
   result_HAC_complete,
   main = "Hierarchical clustering of lizard habitats - Complete linkage",
   xlab = "Habitat type",
-  ylab = "Dissimilarity",
-  cex = 0.7)
+  ylab = "Dissimilarity")
 
 plot(
   result_HAC_average,
   main = "Hierarchical clustering of lizard habitats - Average linkage",
   xlab = "Habitat type",
-  ylab = "Dissimilarity",
-  cex = 0.7)
+  ylab = "Dissimilarity")
 
-#compare silhouette scores
-methods_HAC <- list(
-  Ward = result_HAC_ward,
-  Single = result_HAC_single,
-  Complete = result_HAC_complete,
-  Average = result_HAC_average)
+#assign three clusters (cluster no. chosen due to visual interpretation and ecological grouping)
+habitat_clusters <- cutree(
+  result_HAC,
+  k = 3)
 
-silhouette_comparison <- map_dfr(
-  names(methods_HAC),
-  function(method) {
-    
-    hc <- methods_HAC[[method]]
-    
-    clusters <- cutree(hc, k = 3)
-    
-    sil <- silhouette(
-      clusters,
-      habitat_dist)
-    
-    tibble(
-      Method = method,
-      Mean_silhouette = mean(sil[, 3]))})
+#add cluster membership
+habitat_groups <- habitat_means %>%
+  mutate(
+    Cluster = factor(habitat_clusters[habitat])
+  )
 
-silhouette_comparison
-#ward, complete, and average silhouette scores are all similar. we will select ward for the silhouette score and ecological interpretability, however note that the score is low and clusters are not highly distinct according to the traits analysed. this is expected due to the heterogeneity of lizard ecologies across habitat types over different environments, which is further explored across our analyses.
+#examine habitat membership
+habitat_groups %>%
+  select(habitat, Cluster) %>%
+  arrange(Cluster)
 
+#examine average traits across clusters
+habitat_groups %>%
+  group_by(Cluster) %>%
+  summarise(
+    n = n(),
+    across(where(is.numeric), mean),
+    .groups = "drop"
+  )
 #HAC
 result_HAC <- hclust(
   habitat_dist,
@@ -434,23 +435,8 @@ plot(
   result_HAC,
   main = "Hierarchical clustering of lizard habitats",
   xlab = "Habitat type",
-  ylab = "Dissimilarity")
-
-# Assign three clusters
-habitat_clusters <- cutree(
-  result_HAC,
-  k = 3
+  ylab = "Dissimilarity"
 )
-
-# Add cluster membership
-habitat_groups <- habitat_means %>%
-  mutate(
-    Cluster = factor(habitat_clusters[habitat])
-  )
-
-habitat_groups %>%
-  select(habitat, Cluster) %>%
-  arrange(Cluster)
 
 rect.hclust(result_HAC, k = 3, border = "red")
 
@@ -466,17 +452,17 @@ habitat_groups %>%
       mean
     ),
     .groups = "drop")
+
 #interestingly, there is a large difference in clutch size between clusters 1 and 3, but similarities with precipitation seasonality and mean annual temperature. we note that cluster 3 includes only a small number of total observations, and will allow our further analyses to explore such relationships.
 
 
-# Merging habitat categories
+#merge habitat categories
 lizard_merged <- lizard_pred %>%
   mutate(
     habitat = case_when(
       habitat %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
       habitat %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",))
 ```
-
 
 ```{r data modification - remove NAs}
 #| include: false
