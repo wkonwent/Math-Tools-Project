@@ -477,12 +477,10 @@ Interactions between body size and reproductive mode, latitude and reproductive 
 
 ```{r GLM}
 
-#| include: false
+#| #include: false
 
 # Look at the response
-summary(data_mod$clutch)
 hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
-tail(sort(data_mod$clutch))
 # Clutch size here is a mean (many non-integer values), always positive and
 # right-skewed -> Gamma family with a log link
 
@@ -550,14 +548,15 @@ for (model_name in names(formulas)) {
   cv_preds[[model_name]] <- pred
 
   results <- rbind(results, data.frame(
-    model = model_name,
-    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
-    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    R2    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
+    model       = model_name,
+    MAE         = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
+    RMSE        = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
+    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
   ))
 }
 
-results[order(results$MAE), ]
+results <- results[order(results$MAE), ]
+results
 
 # Pick the best model (lowest cross-validated MAE, training set only)
 best_name <- results$model[which.min(results$MAE)]
@@ -603,9 +602,10 @@ anova(fits$size,         fits$size_fam,       test = "F")
 anova(fits$eco,          fits$eco_fam,        test = "F")    
 anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F") 
 #interactions
-anova(fits$eco_clim,     fits$size_x_repro,   test = "F")    # adding size x repro
+anova(fits$eco_clim,     fits$size_x_forage,  test = "F")    # adding size x forage
 anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
-anova(fits$eco_clim,     fits$hab_x_repro, test = "F")    # adding latitude x habitat
+anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding latitude x habitat
+
 
 ```
 
@@ -768,7 +768,6 @@ These differences in approach might impact the results; therefore, the compariso
 
 ```{r comparing models}
 #| include: false
-
 
 
 # Plot!
