@@ -478,7 +478,6 @@ Model complexity was increased by adding the studied set of variables (ecologica
 Interactions between body size and reproductive mode, latitude and reproductive mode, and latitude and habitat were also tested as extensions of the model with ecological variables and latitude.
 
 ```{r GLM}
-
 #| include: false
 
 # Look at the response
@@ -799,7 +798,36 @@ GLM and random forest treat unseen families differently; GLM uses another model 
 In contrast, random forest splits the tree based on other observations rather than families.
 These differences in approach might impact the results; therefore, the comparison might be biased.
 
+::: {#tbl-rf}
+```{r}
+#| label: random forest table
+
+model_comparison_rf %>%
+  as.data.frame() %>%
+  rownames_to_column(var = "Model") %>%
+  arrange(MAE) %>%
+  mutate(across(c(RMSE, Rsquared, MAE), ~ round(.x, 2))) %>%
+  gt() %>%
+  cols_label(
+    Model = "Model",
+    RMSE = "RMSE",
+    Rsquared = "R²",
+    MAE = "MAE") -> rf_table
+
+if (knitr::is_latex_output()) {
+  # Reduce font size in PDF output
+  rf_table %>%
+    opt_table_font(size = px(9))
+} else {
+  # Simply print the table
+  rf_table}
+```
+
+Table showing results of random forest models.
+:::
+
 ```{r comparing models }
+#| echo: false
 
 eval_glm <- function(fit) {
   caret::postResample(
@@ -903,7 +931,7 @@ The content of the table is in a dataframe.
 The `gt()` function from package *gt* formats it.
 Refer to the documentation of the package for details about formatting the output.
 
-::: {#tbl-iris}
+::: {}
 ```{r}
 #| label: iris
 names(iris) <- c(
@@ -1001,5 +1029,3 @@ For equations, the label is added manually by the code `{#eq-xxx}` after the end
 Sections can be tagged by ending their title with `{#sec-yyy}`.
 
 In all cases, the call to the reference is made by `@`.
-
-# References
