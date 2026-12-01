@@ -553,7 +553,7 @@ for (model_name in names(formulas)) {
     model = model_name,
     MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
     RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    R2    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
+    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
   ))
 }
 
@@ -796,16 +796,16 @@ plot(varImp(rf_size_fam))
 
 
 ## Comparing models
-model_comparison <- rbind(
-  Size = metrics_size,
-  Size_Family = metrics_size_fam,
-  Environmental = metrics_env,
-  Ecological = metrics_eco,
-  Ecological_nf = metrics_eco_nf,
-  Combined = metrics_all)
+model_comparison_rf <- rbind(
+  RF_Size = metrics_size,
+  RF_Size_Family = metrics_size_fam,
+  RF_Environmental = metrics_env,
+  RF_Ecological = metrics_eco,
+  RF_Ecological_nf = metrics_eco_nf,
+  RF_Combined = metrics_all)
 
 # Highest R-squared first
-model_comparison[order(-model_comparison[, "Rsquared"]), ]
+model_comparison_rf[order(model_comparison_rf[, "MAE"]), ]
 
 ```
 
@@ -824,12 +824,34 @@ These differences in approach might impact the results; therefore, the compariso
 ```{r comparing models}
 #| include: false
 
+# First need to transform GLM results to match RF
+metrics_glm_size <- results[results$model == "size", c("MAE", "RMSE", "Rsquared")]
+metrics_glm_size_fam <- results[results$model == "size_fam", c("MAE", "RMSE", "Rsquared")]
+metrics_glm_eco <- results[results$model == "eco", c("MAE", "RMSE", "Rsquared")]
+metrics_glm_eco_fam <- results[results$model == "eco_fam", c("MAE", "RMSE", "Rsquared")]
+metrics_glm_all <- results[results$model == "eco_clim_fam", c("MAE", "RMSE", "Rsquared")]
 
+# Re-order the rf to match the glm
+glm_comparison <- rbind(
+  GLM_Size        = metrics_glm_size,
+  GLM_Size_Family = metrics_glm_size_fam,
+  GLM_Ecological  = metrics_glm_eco,
+  GLM_Eco_Family  = metrics_glm_eco_fam,
+  GLM_Combined    = metrics_glm_all)[, c("MAE", "RMSE", "Rsquared")]
+
+
+model_comparison_all <- rbind(
+  glm_comparison,
+  model_comparison_rf)
+
+
+model_comparison_all
+model_comparison_all[order(model_comparison_all[, "MAE"]), ]
 
 # Plot!
 
 # Convert the comparison table into a df
-model_comparison_all %>%
+model_comparison %>%
   as.data.frame() %>%
   rownames_to_column("Model") %>%
   pivot_longer(
