@@ -387,6 +387,140 @@ abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model err
 
 ```
 
+```{r}
+
+#| include: false
+
+# Look at the response
+summary(data_mod$clutch)
+hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
+tail(sort(data_mod$clutch))
+# Clutch size here is a mean (many non-integer values), always positive and
+# right-skewed -> Gamma family with a log link
+
+# Candidate models (from simple to more complex)
+formulas <- list(
+  null              = clutch ~ 1,    # baseline
+  size              = clutch ~ log_svl,
+  eco               = clutch ~ log_svl + repro + forage + habitat,
+  eco_clim          = clutch ~ log_svl + repro + forage + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  #interactions
+  size_x_forage     = clutch ~ log_svl * forage + repro + habitat + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  lat_x_repro       = clutch ~ log_svl + repro * abs_latitude + forage + habitat + temp_season + precip_season + mean_annual_temp, 
+  hab_x_repro       = clutch ~ log_svl + repro * habitat + forage + temp_season + precip_season + mean_annual_temp + abs_latitude,
+  #family
+  size_fam          = clutch ~ log_svl + Family,
+  eco_fam           = clutch ~ log_svl + Family + repro + forage + habitat,
+  eco_clim_fam      = clutch ~ log_svl + Family + repro + forage + habitat +
+                               temp_season + precip_season + mean_annual_temp + abs_latitude
+)
+
+# Cross-validation INSIDE the training set
+#    species_folds is a list with, for each fold, the row numbers of
+#    train_clutch used for FITTING; the other rows are the held-out part.
+#    Folds are made by SPECIES, so a species is never in both parts.
+
+# empty objects for the loops
+results  <- data.frame()
+cv_preds <- list()
+
+for (model_name in names(formulas)) {
+
+  # Does this model use Family?
+  has_fam <- "Family" %in% all.vars(formulas[[model_name]])
+
+  # For each fold: fit on the fitting part, predict the held-out part
+  pred_list <- lapply(species_folds, function(idx) {
+    fit_data <- train_clutch[idx, ]
+    test     <- trait_clutch[-idx, ]
+    fit <- glm(formulas[[model_name]], family = Gamma(link = "log"),
+               data = fit_data)
+
+    # GUARD: a family with only one or two species in the training set can
+    # be completely absent from the fitting part of a fold. glm() cannot
+    # predict a family it has not seen, so for those rows we use the same
+    # model WITHOUT the family term.
+    unseen <- if (has_fam) !(test$Family %in% fit_data$Family) else rep(FALSE, nrow(test))
+
+    pred <- rep(NA_real_, nrow(test))
+    if (any(!unseen)) {
+      pred[!unseen] <- predict(fit, newdata = test[!unseen, ], type = "response")
+    }
+    if (any(unseen)) {
+      fit_nofam <- update(fit, . ~ . - Family)
+      pred[unseen] <- predict(fit_nofam, newdata = test[unseen, ], type = "response")
+    }
+
+    data.frame(row  = seq_len(nrow(train_clutch))[-idx],   # row numbers in train_clutch
+               pred = pred)
+  })
+  pred_df <- do.call(rbind, pred_list)
+
+  # Put the predictions back in the original row order
+  pred <- rep(NA, nrow(train_clutch))
+  pred[pred_df$row] <- pred_df$pred
+  cv_preds[[model_name]] <- pred
+
+  results <- rbind(results, data.frame(
+    model = model_name,
+    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
+    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
+    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
+  ))
+}
+
+results[order(results$MAE), ]
+
+# Pick the best model (lowest cross-validated MAE, training set only)
+best_name <- results$model[which.min(results$MAE)]
+best_name
+
+# Comparison with null model
+mae_null <- results$MAE[results$model == "null"]
+mae_best <- results$MAE[results$model == best_name]
+
+mae_null - mae_best                         # absolute improvement (in eggs/young)
+(mae_null - mae_best) / mae_null * 100      # improvement as a percentage
+
+# Best model without family
+no_fam <- results[!grepl("fam", results$model) & results$model != "null", ]
+best_nofam <- no_fam$model[which.min(no_fam$MAE)]
+best_nofam
+
+# Comparison with null model, no family
+mae_best_nofam <- results$MAE[results$model == best_nofam]
+
+mae_null - mae_best_nofam                       # absolute improvement (in eggs/young)
+(mae_null - mae_best_nofam) / mae_null * 100    # improvement as a percentage
+
+# Predicted (cross-validated) vs observed clutch size (training set)
+plot(train_clutch$clutch, cv_preds[[best_name]],
+     xlab = "Observed clutch size", ylab = "Predicted clutch size",
+     main = paste("Cross-validated predictions:", best_name))
+abline(0, 1, col = "red")   # perfect predictions fall on this line
+
+# Final model: fit on the whole training set and interpret it
+final <- glm(formulas[[best_name]], family = Gamma(link = "log"), data = train_clutch)
+summary(final)
+
+# Fit all candidate models on the training set
+fits <- lapply(formulas, glm, family = Gamma(link = "log"), data = train_clutch)
+
+# Does each step improve the fit?
+anova(fits$null,         fits$size,           test = "F")    # adding body size
+anova(fits$size,         fits$eco,            test = "F")    # adding repro + foraging + habitat
+anova(fits$eco,          fits$eco_clim,       test = "F")    # adding climate
+#adding family
+anova(fits$size,         fits$size_fam,       test = "F") 
+anova(fits$eco,          fits$eco_fam,        test = "F")    
+anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F") 
+#interactions
+anova(fits$eco_clim,     fits$size_x_repro,   test = "F")    # adding size x repro
+anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
+anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding habitat x repro
+
+```
+
 
 ```{r random forest AI}
 
