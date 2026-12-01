@@ -303,11 +303,9 @@ lizard %>%
 
 ```
 
-
 ## Analyses
 
 ### **Data modifications**
-
 
 Severe imbalance within some variables has been addressed by performing merges where appropriate.
 Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
@@ -391,9 +389,17 @@ plot(
   xlab = "Habitat type",
   ylab = "Dissimilarity")
 
+
+plot(result_HAC_ward,
+     main = "Ward linkage - 3 clusters",
+     xlab = "Habitat type",
+     ylab = "Dissimilarity")
+
+rect.hclust(result_HAC_ward, k = 3, border = "red")
+
 #assign three clusters (cluster no. chosen due to visual interpretation and ecological grouping)
 habitat_clusters <- cutree(
-  result_HAC,
+  result_HAC_ward,
   k = 3)
 
 #add cluster membership
@@ -407,6 +413,8 @@ habitat_groups %>%
   select(habitat, Cluster) %>%
   arrange(Cluster)
 
+#HAC as an exploratory analyses to test if the habitat grouping is reflected with the other lizard variables shows that joining clusters 1 and 3 give us our first grouping 'scansorial', and cluster 2 is our second grouping 'terrestrial'. These results, though weak, fit within the ecological context and information from the literature, and may support the decision to merge habitats.
+
 #examine average traits across clusters
 habitat_groups %>%
   group_by(Cluster) %>%
@@ -416,35 +424,7 @@ habitat_groups %>%
     .groups = "drop"
   )
 
-#HAC
-result_HAC <- hclust(
-  habitat_dist,
-  method = "ward.D2")
-
-plot(
-  result_HAC,
-  main = "Hierarchical clustering of lizard habitats",
-  xlab = "Habitat type",
-  ylab = "Dissimilarity"
-)
-
-rect.hclust(result_HAC, k = 3, border = "red")
-
-#HAC as an exploratory analyses to test if the habitat grouping is reflected with the other lizard variables shows that joining clusters 1 and 3 give us our first grouping 'scansorial', and cluster 2 is our second grouping 'terrestrial'. These results, though weak, fit within the ecological context and information from the literature, and may support the decision to merge habitats.
-
-#investigate traits across habitat groups
-habitat_groups %>%
-  group_by(Cluster) %>%
-  summarise(
-    n = n(),
-    across(
-      where(is.numeric),
-      mean
-    ),
-    .groups = "drop")
-
 #interestingly, there is a large difference in clutch size between clusters 1 and 3, but similarities with precipitation seasonality and mean annual temperature. we note that cluster 3 includes only a small number of total observations, and will allow our further analyses to explore such relationships.
-
 
 #merge habitat categories
 lizard_merged <- lizard_pred %>%
@@ -875,8 +855,7 @@ Despite these significant improvements in model fit, predictive performance rema
 Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
 Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
 
-<<<<<<< HEAD
-## Random Forests
+Random Forests
 
 The random forest models showed that a combination of environmental, ecological and taxonomic (Family) variables was best able to predict mean clutch size in a population (Table 1; MAE = 1.37, R\^2 = 0.44).
 The model containing ecological variables and family was the next best (MAE = 1.38, R\^2 = 0.41), and the model identified as the best GLM model, or size and family, was third best for random forest (MAE = 1.64, R\^2 = 0.35).
@@ -912,9 +891,6 @@ Table showing results of random forest models.
 
 ```{r comparing models }
 #| echo: false
-=======
-```{r comparing models}
->>>>>>> 978b0f4c09c1438439d7f8e1f8c6d0b450669e9d
 
 eval_glm <- function(fit) {
   caret::postResample(
