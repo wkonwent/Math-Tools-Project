@@ -465,30 +465,6 @@ set.seed(123)
 species_folds <- caret::groupKFold(group = train_clutch$Species, k = 10)
 params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FALSE)
 
-
-<<<<<<< HEAD
-=======
-```{r}
-#| include: false
-for (i in seq_along(species_folds)) {
-
-  idx <- species_folds[[i]]
-
-  fit_data <- train_clutch[idx, ]
-  test <- train_clutch[-idx, ]
-
-  unseen <- !(test$Family %in% fit_data$Family)
-
-  cat(
-    "Fold:", i,
-    "| Unseen families:", 
-    length(unique(test$Family[unseen])),
-    "| Unseen observations:",
-    sum(unseen),
-    "\n"
-  )
-}
->>>>>>> 39c0287233486c6f2a5ed9db4ec7c807d327afd3
 ```
 
 ### **Generalised Linear Models**
@@ -793,17 +769,7 @@ These differences in approach might impact the results; therefore, the compariso
 ```{r comparing models}
 #| include: false
 
-# Combine all model results
-model_comparison_all <- rbind(
-  GLM = glm_comparison,
-  RF_Environmental = metrics_env,
-  RF_Ecological = metrics_eco,
-  RF_Ecological_nf = metrics_eco_nf,
-  RF_Combined = metrics_all)
 
-# Order by R-squared
-model_comparison_all[
-  order(-model_comparison_all[, "Rsquared"]),]
 
 # Plot!
 
