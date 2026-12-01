@@ -875,7 +875,7 @@ ggplot(comparison_long,
 
 ```
 
-```{r comparing models AI}
+```{r comparing models}
 
 eval_glm <- function(fit) {
   caret::postResample(
@@ -918,9 +918,8 @@ model_comparison_all <- rbind(glm_test, glm_best_test, rf_test)
 # Lowest MAE first
 model_comparison_all[order(model_comparison_all[, "MAE"]), ]
 
-# ---------------------------------------------------------------------
-# 2. Plot (ordered by MAE, coloured by type of model)
-# ---------------------------------------------------------------------
+
+# Plot (ordered by MAE, coloured by type of model)
 comparison_long <- model_comparison_all %>%
   as.data.frame() %>%
   rownames_to_column("Model") %>%
@@ -939,29 +938,6 @@ ggplot(comparison_long, aes(x = Model, y = Value, fill = Type)) +
   theme_bw() +
   labs(x = NULL, y = "Performance on the test set",
        title = "Comparison of GLM and Random Forest models")
-
-# ---------------------------------------------------------------------
-# 3. Interactions: recalculate the numbers for the Results text
-#    (all three interaction models extend eco_clim)
-#    Negative percentage = lower error than eco_clim = improvement
-# ---------------------------------------------------------------------
-inter <- c("eco_clim", "size_x_forage", "lat_x_repro", "hab_x_repro")
-tab_inter <- results[results$model %in% inter, c("model", "MAE", "RMSE", "Rsquared")]
-mae_ref <- tab_inter$MAE[tab_inter$model == "eco_clim"]
-tab_inter$percent_vs_eco_clim <- (tab_inter$MAE - mae_ref) / mae_ref * 100
-tab_inter
-
-# ---------------------------------------------------------------------
-# 4. Is the best mtry at the edge of the tuning grid?
-#    caret expands factors into dummy columns, so the real number of
-#    predictor columns can be larger than length(all_vars)
-# ---------------------------------------------------------------------
-length(all_vars)               # the grid goes up to this value
-length(rf_all$coefnames)       # real number of predictor columns
-rf_all$bestTune                # chosen mtry: if it is the maximum of the grid, extend the grid
-
-# Reset margins after the base R barplot
-par(mar = c(5, 4, 4, 2) + 0.1)
 
 
 ```
