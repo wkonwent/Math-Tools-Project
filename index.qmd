@@ -364,6 +364,67 @@ habitat_scaled <- scale(habitat_matrix)
 habitat_dist <- dist(
   habitat_scaled)
 
+# Compare linkage methods
+result_HAC_ward <- hclust(habitat_dist, method = "ward.D2")
+result_HAC_single <- hclust(habitat_dist, method = "single")
+result_HAC_complete <- hclust(habitat_dist, method = "complete")
+result_HAC_average <- hclust(habitat_dist, method = "average")
+
+# Compare dendrograms
+plot(
+  result_HAC_ward,
+  main = "Hierarchical clustering of lizard habitats - Ward linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity",
+  cex = 0.7)
+
+plot(
+  result_HAC_single,
+  main = "Hierarchical clustering of lizard habitats - Single linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity",
+  cex = 0.7)
+
+plot(
+  result_HAC_complete,
+  main = "Hierarchical clustering of lizard habitats - Complete linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity",
+  cex = 0.7)
+
+plot(
+  result_HAC_average,
+  main = "Hierarchical clustering of lizard habitats - Average linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity",
+  cex = 0.7)
+
+#compare silhouette scores
+methods_HAC <- list(
+  Ward = result_HAC_ward,
+  Single = result_HAC_single,
+  Complete = result_HAC_complete,
+  Average = result_HAC_average)
+
+silhouette_comparison <- map_dfr(
+  names(methods_HAC),
+  function(method) {
+    
+    hc <- methods_HAC[[method]]
+    
+    clusters <- cutree(hc, k = 3)
+    
+    sil <- silhouette(
+      clusters,
+      habitat_dist)
+    
+    tibble(
+      Method = method,
+      Mean_silhouette = mean(sil[, 3]))})
+
+silhouette_comparison
+#ward, complete, and average silhouette scores are all similar. we will select ward for the silhouette score and ecological interpretability, however note that the score is low and clusters are not highly distinct according to the traits analysed. this is expected due to the heterogeneity of lizard ecologies across habitat types over different environments, which is further explored across our analyses.
+
 #HAC
 result_HAC <- hclust(
   habitat_dist,
@@ -375,9 +436,38 @@ plot(
   xlab = "Habitat type",
   ylab = "Dissimilarity")
 
+# Assign three clusters
+habitat_clusters <- cutree(
+  result_HAC,
+  k = 3
+)
+
+# Add cluster membership
+habitat_groups <- habitat_means %>%
+  mutate(
+    Cluster = factor(habitat_clusters[habitat])
+  )
+
+habitat_groups %>%
+  select(habitat, Cluster) %>%
+  arrange(Cluster)
+
 rect.hclust(result_HAC, k = 3, border = "red")
 
-#HAC as an exploratory analyses to test if the habitat grouping is reflected with the other lizard variables shows that joining clusters 1 and 2 give us our first grouping 'scansorial', and cluster 3 is our second grouping 'terrestrial'. These results, within the ecological context and information from the literature, support the decision to merge habitats.
+#HAC as an exploratory analyses to test if the habitat grouping is reflected with the other lizard variables shows that joining clusters 1 and 3 give us our first grouping 'scansorial', and cluster 2 is our second grouping 'terrestrial'. These results, though weak, fit within the ecological context and information from the literature, and may support the decision to merge habitats.
+
+#investigate traits across habitat groups
+habitat_groups %>%
+  group_by(Cluster) %>%
+  summarise(
+    n = n(),
+    across(
+      where(is.numeric),
+      mean
+    ),
+    .groups = "drop")
+#interestingly, there is a large difference in clutch size between clusters 1 and 3, but similarities with precipitation seasonality and mean annual temperature. we note that cluster 3 includes only a small number of total observations, and will allow our further analyses to explore such relationships.
+
 
 # Merging habitat categories
 lizard_merged <- lizard_pred %>%
@@ -386,6 +476,7 @@ lizard_merged <- lizard_pred %>%
       habitat %in% c("Bromelicolous", "Semi-arboreal", "Arboreal", "Aquatic") ~ "Scansorial",
       habitat %in% c("Saxicolous", "Fossorial", "Terrestrial", "Psammophilus") ~ "Terrestrial",))
 ```
+
 
 ```{r data modification - remove NAs}
 #| include: false
