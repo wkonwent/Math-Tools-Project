@@ -477,10 +477,12 @@ Interactions between body size and reproductive mode, latitude and reproductive 
 
 ```{r GLM}
 
-#| #include: false
+#| include: false
 
 # Look at the response
+summary(data_mod$clutch)
 hist(data_mod$clutch, breaks = 40, main = "Mean clutch size", xlab = "Clutch size")
+tail(sort(data_mod$clutch))
 # Clutch size here is a mean (many non-integer values), always positive and
 # right-skewed -> Gamma family with a log link
 
@@ -548,15 +550,14 @@ for (model_name in names(formulas)) {
   cv_preds[[model_name]] <- pred
 
   results <- rbind(results, data.frame(
-    model       = model_name,
-    MAE         = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
-    RMSE        = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
+    model = model_name,
+    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
+    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
+    R2    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
   ))
 }
 
-results <- results[order(results$MAE), ]
-results
+results[order(results$MAE), ]
 
 # Pick the best model (lowest cross-validated MAE, training set only)
 best_name <- results$model[which.min(results$MAE)]
@@ -602,10 +603,9 @@ anova(fits$size,         fits$size_fam,       test = "F")
 anova(fits$eco,          fits$eco_fam,        test = "F")    
 anova(fits$eco_fam,      fits$eco_clim_fam,   test = "F") 
 #interactions
-anova(fits$eco_clim,     fits$size_x_forage,  test = "F")    # adding size x forage
+anova(fits$eco_clim,     fits$size_x_repro,   test = "F")    # adding size x repro
 anova(fits$eco_clim,     fits$lat_x_repro,    test = "F")    # adding latitude x repro
-anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding latitude x habitat
-
+anova(fits$eco_clim,     fits$hab_x_repro, test = "F")    # adding latitude x habitat
 
 ```
 
@@ -742,8 +742,63 @@ varImp(rf_all)
 plot(varImp(rf_all))
 
 
+## Model 5 - based on GLM results, do a model with size only
+set.seed(123)
+caret::train(
+  clutch ~ log_svl,
+  data = train_clutch,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1),
+  ntree = 500) -> rf_size
+
+rf_size
+
+# Predictions
+rf_size_predictions <- predict(rf_size, newdata = select(test_clutch, -clutch))
+
+# Check model performance (as regression)
+caret::postResample(
+  pred = rf_size_predictions,
+  obs = test_clutch$clutch) -> metrics_size
+
+metrics_size
+
+
+## Model 6 - and size and family
+
+set.seed(123)
+caret::train(
+  clutch ~ log_svl + Family,
+  data = train_clutch,
+  method = "rf",
+  metric = "RMSE",
+  trControl = params_CV,
+  tuneGrid = expand.grid(mtry = 1:2),
+  ntree = 500) -> rf_size_fam
+
+rf_size_fam
+
+# Predictions
+rf_size_fam_predictions <- predict(rf_size_fam, newdata = select(test_clutch, -clutch))
+
+# Check model performance (as regression)
+caret::postResample(
+  pred = rf_size_fam_predictions,
+  obs = test_clutch$clutch) -> metrics_size_fam
+
+metrics_size_fam
+
+# Variable importance
+varImp(rf_size_fam) 
+plot(varImp(rf_size_fam))
+
+
 ## Comparing models
 model_comparison <- rbind(
+  Size = metrics_size,
+  Size_Family = metrics_size_fam,
   Environmental = metrics_env,
   Ecological = metrics_eco,
   Ecological_nf = metrics_eco_nf,
@@ -768,6 +823,7 @@ These differences in approach might impact the results; therefore, the compariso
 
 ```{r comparing models}
 #| include: false
+
 
 
 # Plot!
