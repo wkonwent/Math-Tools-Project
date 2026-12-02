@@ -1,5 +1,5 @@
 ---
-title: "Lizards, Booyah"
+title: "Saving lizards by predicting clutch size"
 # Output formats
 format:
   stylisharticle-pdf:
@@ -17,8 +17,7 @@ author:
   - name: Weronika Konwent
 # Abstract and Keywords
 abstract: |
-  Effective conservation planning relies on understanding species’ life histories and reproductive traits. For lizards, reproductive data is commonly gathered through lethal sampling - an ethical dilemma and conservation paradox for rare species. This research seeks to explore the possibility of developing robust predictive models using existing datasets that would allow the estimation of reproductive traits using ecological and environmental variables collected from non-lethal sampling. Specifically, the objective of this report is to investigate whether mean clutch size in lizards can be estimated using existing comparative data on species' taxonomy, ecological characteristics, and environmental conditions that are based on geographic distributions. Using data collated during a meta-analysis by @mesquita2015 and climatic variables extracted from the CHELSA climate database [@karger2017], Generalised Linear Models (GLMs) and Random Forests (RFs) were used to investigate the relationships between clutch size and ecological and environmental variables. The same models were then assessed for performance and compared for clutch size prediction. GLMs ranged in complexity from the null model to full models using all environmental variables, ecological variables, interactions, and phylogeny to family level. Cross validation showed that within GLMs, the model including lizard body size and family showed the best overall predictive performance, achieving the lowest mean absolute error compared with the null model, corresponding to a reduction of approximately 29.1% in average prediction error. In contrast, the RF models showed that a combination of environmental, ecological and taxonomic variables was best able to predict mean clutch size  (MAE = 1.37, R^2 = 0.44). Our models provide a starting point for reproductive trait prediction using data obtained from non-lethal methods, though they currently lack adequate strength. Improvements to predictive performance could be made with more robust datasets as well as further analyses to consider irregularities such as fixed clutch sizes and geographic anomalies. 
-
+  Effective conservation planning relies on understanding species’ life histories and reproductive traits. For lizards, reproductive data is commonly gathered through lethal sampling - an ethical dilemma and conservation paradox for rare species. This research seeks to explore the possibility of developing robust predictive models using existing datasets that would allow the estimation of reproductive traits using ecological and environmental variables collected from non-lethal sampling. Specifically, the objective of this report is to investigate whether mean clutch size in lizards can be estimated using existing comparative data on species' taxonomy, ecological characteristics, and environmental conditions that are based on geographic distributions. Generalised Linear Models (GLMs) and Random Forests (RFs) were used to investigate the relationships between clutch size and ecological and environmental variables. The same models were then assessed for performance and compared for clutch size prediction. A number of potential predictive models were found, and comparisons showed that a GLM containing taxonomic family and lizard body size was the strongest. Our models provide a starting point for reproductive trait prediction using data obtained from non-lethal methods, though they currently lack adequate strength. Improvements to predictive performance could be made with more robust datasets as well as further analyses to consider irregularities such as fixed clutch sizes and geographic anomalies.  
 keywords: [Lizard, Non-invasive methods, Generalised linear models, Random Forest, Clutch size]
 # Bibliography
 reference-section-title: References
@@ -169,12 +168,12 @@ The data used for this report come from @mesquita2015 and build on the work desc
 The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
 Each row of data is a compilation of variables for a population of a particular species, with a variable number of samples per population.
 Because a large portion of the data (\~35%) were drawn from existing literature, the full set of variables is not complete for all populations.
-With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on the SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos ($cm^3$) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (aquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
+With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (mm), offspring SVL (mm), clutch size, number of broods per year, clutch frequency (single or multiple brooded), relative clutch (RCM, total volume or weight of eggs or embryos ($cm^3$) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (aquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
 The word clutch is used to describe both eggs and embryos (litters).
 Distribution was derived from the latitude of the population, with tropical designation from 23.57° N to -23.57° S.
 Latitudes above and below these limits were considered temperate.
 In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate database [@karger2017] following the work of @meiri2020.
-Based on the findings of both @meiri2020 and @mesquita2016, and using QGIS [@qgisgeo2026], geographic coordinates were used to extract four climatic variables for each population: mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+Based on the findings of both @meiri2020 and @mesquita2016, and using QGIS [@qgis2026], geographic coordinates were used to extract four climatic variables for each population: mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ```{r exploratory data analysis - first look}
 #| include: false
@@ -295,7 +294,8 @@ All analyses were performed in R version 4.5.2 [@rcoreteam2025]. 
 
 ### **Data cleaning and manipulation**
 
-Preliminary data visualisation and manipulation were performed using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei].
+Preliminary data visualisation and manipulation were performed using the tidyverse package [@wickham2019].
+Correlation was investigated using the corrplot package [@wei].
 Variables were selected for further analyses based on their relative independence and relevance to the research questions.Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8).
 As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals.
 Log-transformed adult female SVL will henceforth be referred to as ‘body size’.
@@ -313,6 +313,18 @@ All other species, including saxicolous, fossorial, terrestrial, and psammophilu
 Hierarchical agglomerative clustering (HAC) was performed to explore potential suitability of this grouping, using Euclidean distance to measure dissimilarity between observations and Ward's minimum variance method to form clusters. 
 
 Rows containing NAs in the remaining dataset were removed prior to further analyses to allow for consistency across models, leaving 686 observations across 307 species.
+
+::: {#fig-map fig-env="figure*"}
+```{r}
+#| label: map
+#| out-width: 90%
+knitr::include_graphics("images/lizard-figure.png")
+```
+
+Sites at which lizard data were collected, with mode of reproduction referred by color.
+Base map shows annual precipitation totals in mm.
+Source: [@mesquita2015; @qgis2026; @karger2017]
+:::
 
 ```{r data modification - variable selection}
 #| include: false
@@ -446,7 +458,7 @@ length(unique(data_mod$Species))    # number of species - 307
 
 ### **Training data for GLM and RF**
 
-Generalised Linear Models (GLMs) and Random Forest (RF) models [randomForest package; @breiman] were used to investigate and predict variation in mean clutch size in relation to taxonomic, ecological, and environmental predictors.
+Generalised Linear Models (GLMs) and Random Forest (RF) models (randomForest package; @breiman) were used to investigate and predict variation in mean clutch size in relation to taxonomic, ecological, and environmental predictors.
 To facilitate comparison between the two modelling approaches, the same training and testing datasets were used for all models.
  
 
@@ -467,7 +479,7 @@ Consequently, observations belonging to the same species were kept within the sa
 This approach reduces the risk of overly optimistic performance estimates arising from similarities between observations of the same species. 
 
 Model predictive performance was assessed using root mean square error (RMSE), mean absolute error (MAE), and R².
-Lower RMSE and MAE values indicate better predictive accuracy, representing smaller differences between observed and predicted clutch size (in number of eggs), whereas higher R² values indicate a greater proportion of variation in clutch size explained by the model. 
+Lower RMSE and MAE (in number of eggs) and higher R² indicate better predictive performance. 
 
 ```{r training-test data}
 #| include: false
@@ -531,10 +543,8 @@ The nested Gamma GLMs were compared using analysis of deviance with F-tests to a
 This approach accounted for the estimated dispersion parameter of the Gamma models.
 
 To assess the predictive performance of the models, the general training procedure was adapted for GLM cross-validation.
-Because some families represented by only one or two species in the training dataset could be absent from the fitting subset of a given fold, the GLM could encounter previously unseen family levels when predicting the held-out observations.
-As the models cannot estimate a family-specific effect for an unseen category, predictions for these observations were obtained using an equivalent model without the family predictor.
-This approach allowed predictions to be generated for all observations while maintaining a consistent cross-validation procedure across models.
-However, it meant that the predictive performance of models including family does not reflect the complete contribution of the family predictor.
+As families represented by only one or two species in the training dataset could be absent from the fitting subset of a fold, predictions for observations with an unseen family were obtained from an equivalent model without the family predictor.
+Consequently, the cross-validated performance of models including family does not reflect the full contribution of family.
 Finally, model performance was assessed using the common evaluation metrics.
 
 ```{r GLM}
@@ -856,7 +866,7 @@ model_comparison_rf[order(model_comparison_rf[, "MAE"]), ]
 
 ```
 
-### Comparison
+### **Comparison**
 
 To compare the predictive performance of the two modelling approaches, a selection of the best-performing GLMs, identified through cross-validation, was refitted using the complete training dataset.
 Their predictive performance was then evaluated on the independent test dataset, using the same training and test partitions as the Random Forest models.
@@ -868,18 +878,6 @@ Summary statistics showed that mean clutch size ranged across populations from 1
 Notably, all of the largest clutch sizes were found in oviporous, rather than viviparous, females.
 Similarly, the largest clutch sizes were found in sit-and-wait foragers, rather than active foragers.
 In contrast, there is no clear pattern in mean clutch size across latitudinal distributions (temperate or tropical; @fig-map). 
-
-::: {#fig-map fig-env="figure*"}
-```{r}
-#| label: map
-#| out-width: 90%
-knitr::include_graphics("images/lizard-figure.png")
-```
-
-Sites at which lizard data were collected, with mode of reproduction referred by color.
-Base map shows annual precipitation totals in mm.
-Source: [@mesquita2015; @qgisgeo2026; @karger2017]
-:::
 
 ## Generalised Linear Models
 
@@ -893,7 +891,22 @@ In contrast, the addition of reproductive mode, foraging mode and habitat did no
 Climatic variables significantly improved the ecological model $(F = 8.16, p < 0.001)$, although their contribution was considerably smaller when family was already included $(F = 2.72, p = 0.029)$.
 The interaction between body size and foraging mode also produced a modest improvement in model fit $(F = 3.99, p = 0.046)$, whereas the interactions involving reproductive mode and latitude or habitat were not significant at the 0.05 level.
 
-Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
+::: {#fig-performance}
+```{r best-model-performance}
+#| label: regression
+glm_best_simple      <- glm(clutch ~ log_svl + Family, family = Gamma(link = log), data = train_clutch)
+glm_best_simple_pred <- predict(glm_best_simple, newdata = test_clutch, type = "response")
+
+plot(test_clutch$clutch, glm_best_simple_pred,
+    xlab = "Observed clutch size", ylab = "Predicted clutch size",
+     main = "Test set predictions: GLM_best_simple")
+abline(0, 1, col = "red")   # perfect predictions fall on this line
+
+```
+
+Observed and predicted mean clutch size on the test set for the selected GLM (body size and family).
+The red line shows perfect prediction.
+:::
 
 ## Random Forests
 
@@ -910,14 +923,14 @@ In the body size-family model, while the most influential predictor was body siz
 Overall, these results echo what was found in the GLMs, namely that body size and taxonomy affect clutch size, and environmental variables have a small effect.
  
 
-### Comparison
+## Comparison
 
 After refitting the best GLMs with the whole training data, comparison with RF models showed that the best-performing GLMs had lower prediction errors than the RF models (@tbl-comparison).
 The combined GLM and RF models, however,  were not significantly different in their predictive performance (Holm-adjusted p = 1; @tbl-pairwise).
 The three best GLM models, combining 1) environmental, ecological, and taxonomic variables, 2) body size and taxonomy, and 3) ecological variables and taxonomy were also not significantly different from one another (all Holm-adjusted $p \geq 0.705$; @tbl-pairwise).
 Therefore, the GLM model incorporating body size and family was selected as the best of these similarly performing models (\@fig-performance), as it achieved comparable predictive performance, an RMSE of 1.82, $R^2$ of 0.49 and MAE of 1.31 as shown in (@tbl-comparison), while using fewer variables (@eq-glm-best),
 
-$\log(u_{i}) = \beta_0 + \beta_1 \log(SVL_i) + \sum_j \beta_j Family_{ij}$
+$$ \log(u_{i}) = \beta_0 + \beta_1 \log(SVL_i) + \sum_j \beta_j Family_{ij} $$ {#eq-glm-best}
 
 The best GLM model, incorporating body size and family, was compared with a GLM model containing body size alone.
 The difference in predictive performance was statistically significant (Holm-adjusted p \< 0.005), indicating that including family improved model predictions.
@@ -1028,32 +1041,6 @@ data.frame(
 top_models
 ```
 
-
-::: {#fig-performance}
-```{r best-model-performance}
-
-glm_best_simple      <- glm(clutch ~ log_svl + Family, family = Gamma(link = log), data = train_clutch)
-glm_best_simple_pred <- predict(glm_best_simple, newdata = test_clutch, type = "response")
-
-plot(test_clutch$clutch, glm_best_simple_pred,
-    xlab = "Observed clutch size", ylab = "Predicted clutch size",
-     main = "Test set predictions: GLM_best_simple")
-abline(0, 1, col = "red")   # perfect predictions fall on this line
-
-```
-
-Observed and predicted mean clutch size on the test set for the selected GLM (body size and family). The red line shows perfect prediction.
-:::
-
-# Discussion
-
-Our results showed a wide range in mean clutch size across populations, potentially reflecting differences in environmental conditions and ecological characteristics.
-While there were contrasting results between the GLM and RF, body size and family were consistently revealed to be the variables most associated with clutch size, whereas the contributions of other ecological and environmental variables were comparatively limited unless considered as interactive effects.
-
-The strong association between body size and clutch size is consistent with previous research (\@Meiri 2020).
-Both the GLM and RF models support the importance of body size, suggesting it may be a reliable predictor of clutch size across populations.
-While mean adult female SVL was used to represent body size in this analysis, the high correlation between average adult female weight, mean adult female SVL, or SVL at maturity suggests that any of these traits could be used for predictive modelling, expanding the potential options for non-invasive data collection methods.
-
 ::: {#tbl-comparison}
 ```{r table comparison}
 #| label: comparison table
@@ -1133,46 +1120,42 @@ Table describing pairwise comparisons between the top 3 best performing models, 
 
 # Discussion
 
-Our results showed a wide range in mean clutch size, highlighting considerable variation across populations according to particular environmental conditions and ecological characteristics.
-While there were contrasting results between the GLM and RF, body size and taxonomic family were consistently revealed to be the variables most associated with clutch size, whereas the contributions of other ecological and environmental variables were comparatively limited unless considered as indirect or interactive effects.
+Our results showed a wide range in mean clutch size across populations, potentially reflecting differences in environmental conditions and ecological characteristics.
+While there were contrasting results between the GLM and RF, body size and family were consistently revealed to be the variables most associated with clutch size, whereas the contributions of other ecological and environmental variables were comparatively limited unless considered as interactive effects.
 
-The strong association between body size and clutch size is consistent with the literature (Meiri 2020).
-Both the GLM and RF support the importance of body size, suggesting it may be a reliable predictor of clutch size across populations.
-However, noting the low R\^2 even in our best and most complex model, there is still considerable unexplained variation when not accounting for other factors.
-While mean adult female SVL was used to represent body size in this analyses, the high correlation between average adult female weight, mean adult female SVL, or SVL at maturity suggest that any of these traits could be used for predictive modelling, expanding the potential options for non-invasive data collection methods.
+The strong association between body size and clutch size is consistent with previous research [@meiri2020].
+Both the GLM and RF models support the importance of body size, suggesting it may be a reliable predictor of clutch size across populations.
+While mean adult female SVL was used to represent body size in this analysis, the high correlation between average adult female weight, mean adult female SVL, or SVL at maturity suggests that any of these traits could be used for predictive modelling, expanding the potential options for non-invasive data collection methods.
 
-\
-As previous studies have highlighted (ref), phylogeny plays a significant role in reproductive traits, including clutch size.
-The inclusion of family with body size considerably improved the model fit and predictive performance.
-This is to be expected, as taxonomic families reflect a combination of reproductive and life-history traits, including those that may not be adequately represented in the dataset. 
+Family also improved model fit and predictive performance, supporting previous findings that phylogeny influences reproductive traits, including clutch size [@mesquita2016].
+This is to be expected, as taxonomic groups capture a broad combination of reproductive and life-history traits that may not be captured by the other variables included in our models.
+Adding phylogenetic analyses would help to account for non-independence of species due to shared ancestry [@mesquita2016].
 
-Preliminary visualisations suggested that reproductive mode and foraging mode may impact clutch size.
-The largest clutch sizes were found in oviparous individuals species, potentially explained by the limitations in locomotion, predator avoidance that viviparous species would experience with higher clutch mass (\@Meiri2011).
-However, reproductive mode did not improve model fit in the GLM.
-Similarly, smaller clutches in the active foragers may be explained by reduced foraging success with restrictions to locomotion due to clutch size (ref? Meiri2011?).
-While foraging mode did not produce a significant main effect, interactive effects between body size and foraging mode did produce a significant but modest result in the ANOVA, indicating a relationship between foraging mode and clutch size when considering body size.
+Preliminary visualisations suggested potential relationships between clutch size, reproductive mode, and foraging mode.
+Oviparous species generally exhibited larger clutches, potentially reflecting the locomotory and predator-avoidance constraints associated with carrying developing offspring in viviparous species [@meiri2012].
+However, reproductive mode did not improve GLM performance.
+Similarly, smaller clutches among active foragers may reflect the potential costs of increased clutch mass on locomotion and foraging success [@meiri2012].
+Although foraging mode had no significant main effect, its interaction with body size was significant but modest, suggesting that its relationship with clutch size may depend partly on body size.
 
-Climatic variables played a minor role in the predictions across both the GLM and RF, though significance was lower when family was already introduced into the model, suggesting that taxonomic differences may already capture trait variation associated with climate.
-Existing research suggests that seasonality in particular may impact reproductive traits such as clutch size.
-Greater seasonality, usually correlated with a greater peak in environmental productivity, may lead to an increase in resource availability exploited by reproductive individuals to ensure maximum clutch size while conditions remain favourable (\@meiri2020).
-Conversely, lower seasonality, related to more stable environments, allow lizards to lay smaller clutches more frequently.
-Previous literature suggests (ref) that clutch size is negatively correlated to clutch frequency, though this was not found to be a significant variable to include in predictive modelling.
-Clutch size tends to be positively correlated with latitude, due to associated climatic variables, though (\@meiri2020) found that populations in Africa and Australia were found to display reverse trends.
-Further exploration of such geographic anomalies could improve model fit climatic variables/latitude as proxy/something or other. 
+Climatic variables played a minor role in the predictions across both the GLM and RF models.
+Existing research suggests that seasonality in particular may impact reproductive traits such as clutch size [@meiri2020], though annual precipitation is revealed as an important factor in our models.
+Clutch size tends to be positively correlated with latitude, due to associated climatic variables, though @meiri2020 found that populations in Africa and Australia were found to display reverse trends.
+Further exploration of such geographic anomalies could improve model fit.
 
-It is worth noting, as evident from the highly right-skewed nature of the clutch size data, that some species of lizards (for example, from the family Dactylodiae, which was revealed as an important family in the RF models) lay fixed clutch sizes of 1-2 eggs regardless of the effect of ecological or environmental factors (\@meiri2020).
-Comparing models that include all species with models that include only species with variable clutch sizes could reveal potential improvements in predictive modelling. 
+It is worth noting, as evident from the highly right-skewed nature of the clutch size data, that some species of lizards (for example, from the family Dactylodiae, which was revealed as an important family in the RF models) lay fixed clutch sizes of 1-2 eggs regardless of the effect of ecological or environmental factors [@meiri2020].
+Such fixed reproductive strategies may limit the explanatory power of the predictive models.
+Comparing models that include all species with those that include only species with variable clutch sizes could therefore improve predictive performance. 
 
-From the results, it seems that a GLM approach might be more appropriate for the current data and the predicted variable.
-Furthermore GLMs are less computationally demanding and easier to interpret, which might benefit further understanding of the effect of different variables.
-
+The lower prediction errors of the GLM suggest that this approach may be more appropriate for the current data and response variable.
 However, the predictive power of even the best models tested remained low, with much variation still unexplained by the model.
-There are a number of limitations within our dataset that, if addressed, could improve the model.
+Consequently, the best-performing model (@eq-glm-best) cannot currently be used as an allometric equation comparable to that proposed for length-weight relationships by @meiri2020. Previous research suggests that though clutch size alone is poorly correlated with body size,reproductive productivity (the product of clutch size and clutch frequency) is more strongly associated with body size \[@meiri2012\].
+Future directions could incorporate this more inclusive metric of variability to develop a predictive allometric equation.
+
+Several dataset limitations may also have contributed to the relatively low model performance.
 The number of species and populations remains low overall, potentially contributing to the imbalance and rarity of some groups in variables such as habitat and family.
-A more robust dataset may allow habitat to be analysed at a finer grain reducing grain size and potentially adding value and variation to the ecological variables.
-Likewise, a larger dataset may reduce rarity in families.
-Phylogenetic analyses to group smaller, closely related analyses may also prove to improve the balance of the dataset.
-Additionally, it should be considered that the nature of the dataset, originating from numerous sources, may introduce methodological heterogeneity that could ultimately impact results. 
+A more robust dataset may allow habitat to be analysed at a finer grain, which could potentially introduce habitat as a more valuable variable.
+Furthermore, it should be considered that the nature of the dataset, obtained from numerous sources, may introduce methodological heterogeneity that could ultimately impact comparability.
+Additional analyses, such as the inclusion of species-level phylogeny in the model, may help to account for non-independence due to shared ancestry [@mesquita2016].
 
 # Conclusion
 
