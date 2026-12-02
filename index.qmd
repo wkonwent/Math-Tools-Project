@@ -303,11 +303,9 @@ lizard %>%
 
 ```
 
-
 ## Analyses
 
 ### **Data modifications**
-
 
 Severe imbalance within some variables has been addressed by performing merges where appropriate.
 Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
@@ -791,20 +789,6 @@ model_comparison_rf[order(model_comparison_rf[, "MAE"]), ]
 
 # Results
 
-The size-and-Family model showed the best overall predictive performance, achieving the lowest MAE (1.46) compared with the null model (2.06), corresponding to an approximately 29.1% reduction in average prediction error.
-Among the models excluding Family, the size-by-foraging-mode interaction performed best in terms of MAE (1.79), although it did not outperform the simpler size-only model according to RMSE and $R^2$.
-
-The ANOVA comparisons further highlighted the importance of adult female body size and taxonomic Family.
-Adding body size significantly improved model fit compared with the null model $(F = 158.92, p < 0.001)$, while including Family resulted in a substantial additional reduction in deviance $(F = 13.98, p < 0.001)$.
-In contrast, the addition of reproductive mode, foraging mode and habitat did not significantly improve the size-only model.
-Climatic variables significantly improved the ecological model $(F = 8.16, p < 0.001)$, although their contribution was considerably smaller when Family was already included $(F = 2.72, p = 0.029)$.
-The interaction between body size and foraging mode also produced a modest improvement in model fit $(F = 3.99, p = 0.046)$, whereas the interactions involving reproductive mode and latitude or habitat were not significant at the 0.05 level.
-
-Despite these significant improvements in model fit, predictive performance remained relatively limited, with R² values reaching only approximately 0.21.
-Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
-Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
-
-<<<<<<< HEAD
 ## Random Forests
 
 The random forest models showed that a combination of environmental, ecological and taxonomic (Family) variables was best able to predict mean clutch size in a population (Table 1; MAE = 1.37, R\^2 = 0.44).
@@ -841,9 +825,6 @@ Table showing results of random forest models.
 
 ```{r comparing models }
 #| echo: false
-=======
-```{r comparing models}
->>>>>>> 978b0f4c09c1438439d7f8e1f8c6d0b450669e9d
 
 eval_glm <- function(fit) {
   caret::postResample(
@@ -855,7 +836,7 @@ fit_glm <- function(vars) {
   glm(reformulate(vars, response = "clutch"),
       family = Gamma(link = "log"), data = train_clutch)
 }
-
+  
 # GLMs with the SAME predictor sets as the forests
 glm_test <- rbind(
   GLM_Environmental = eval_glm(fit_glm(environmental_vars)),
@@ -926,6 +907,19 @@ errors <- abs(
 
 # Pairwise MAE differences
 combn(top3, 2, simplify = FALSE)
+```
+
+```{r }
+
+glm_combined      <- fit_glm(all_vars)
+glm_combined_pred <- predict(glm_combined, newdata = test_clutch, type = "response")
+
+plot(test_clutch$clutch, glm_combined_pred,
+     xlab = "Observed clutch size", ylab = "Predicted clutch size",
+     main = "Test set predictions: GLM_Combined")
+abline(0, 1, col = "red")   # perfect predictions fall on this line
+
+
 ```
 
 # Discussion
