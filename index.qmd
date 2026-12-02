@@ -297,6 +297,7 @@ All analyses were performed in R version 4.5.2 [@rcoreteam2025]. 
 Preliminary data visualisation and manipulation were made using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei].
 Variables were selected for further analyses based on their relative independence and relevance to the research questions.Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8).
 As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals.
+Log-transformed adult female SVL will henceforth be referred to as ‘size’.
 Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
 High correlation was found between some climatic variables, though all were retained, as per the literature [@mesquita2016; @meiri2020].
 Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power.
@@ -455,7 +456,7 @@ This is a limitation, but could likely be improved with a more robust dataset or
 These additional analyses were outside of the scope of this report.
  
 
-Predictors were broadly split into environmental predictors (mean annual temperature, annual precipitation, precipitation seasonality, temperature seasonality, and absolute latitude), ecological predictors (log-transformed SVL, reproductive mode, foraging strategy, and preferred habitat), ecological predictors including family, and a combined set of predictors including taxonomy, environmental, and ecological variables.
+Predictors were broadly split into environmental predictors (mean annual temperature, annual precipitation, precipitation seasonality, temperature seasonality, and absolute latitude), ecological predictors (size, reproductive mode, foraging strategy, and preferred habitat), ecological predictors including family, and a combined set of predictors including taxonomy, environmental, and ecological variables.
 Comparing these predictors allowed for the assessment of relative contributions of environmental and ecological variables to variation in clutch size, as well as whether including taxonomic family improved model performance. 
 
 Model performance was evaluated using 10-fold cross-validation with the caret package [@kuhn2008], with folds grouped by species.
@@ -683,7 +684,7 @@ abline(v = res$MAE[res$model == "null"], lty = 2, col = "red")  # null model err
 
 RF regression models were fitted to evaluate the relative importance of environmental and ecological predictors in explaining variation in mean clutch size, and to calculate their predictive performance.
 Models were implemented using the caret package in R (reference).
-Six models were run, testing 1) environmental predictors, 2) ecological predictors, 3) ecological predictors and family, 4) a combination of the environmental, ecological, and taxonomic predictors, 5) size (log-SVL only), and 6) size and family.
+Six models were run, testing 1) environmental predictors, 2) ecological predictors, 3) ecological predictors and family, 4) a combination of the environmental, ecological, and taxonomic predictors, 5) size, and 6) size and family.
 All RF models were fitted using a fixed random seed to ensure reproducibility.
 The same initial training and testing datasets and cross-validation were used across models to facilitate comparison.
 
@@ -1015,6 +1016,25 @@ data.frame(
   p_adjusted = p.adjust(p_values, method = "holm")) -> top_models
 
 top_models
+```
+
+```{r important families}
+
+# Because we are saying family is an influential predictive variable, wanted to cross check the 4 most influential families and their mean clutch size
+
+lizard %>%
+  filter(Family %in% c("Iguanidae", "Phrynosomatidae", "Dactyloidae", "Polychrotidae")) %>%
+  group_by(Family) %>%
+  summarise(Mean.Clutch.Size = mean(Mean.Clutch.Size, na.rm = TRUE))
+
+# Iguanidae and Polychrotidae make sense, since they have larger clutch sizes. Dactyloidae also, cause it's fixed. But what about Phyrnosomatidae?
+lizard %>%
+  filter(Family == "Phrynosomatidae") %>%
+  pull(Mean.Clutch.Size) %>%
+  hist()
+
+# Perhaps because it has a big range
+
 ```
 
 ::: {#tbl-pairwise}
