@@ -923,8 +923,7 @@ The best GLM model, incorporating body size and family, was compared with a GLM 
 The difference in predictive performance was statistically significant (Holm-adjusted p \< 0.005), indicating that including family improved model predictions.
 
 ```{r comparing models }
-
-#| echo: false
+#| include: false
 
 eval_glm <- function(fit) {
   caret::postResample(
@@ -1029,8 +1028,10 @@ data.frame(
 top_models
 ```
 
-```{r }
-
+::: {#fig-regression}
+```{r}
+#| label: regression
+#| out-width: 50%
 glm_combined      <- fit_glm(all_vars)
 glm_combined_pred <- predict(glm_combined, newdata = test_clutch, type = "response")
 
@@ -1038,11 +1039,19 @@ plot(test_clutch$clutch, glm_combined_pred,
      xlab = "Observed clutch size", ylab = "Predicted clutch size",
      main = "Test set predictions: GLM_Combined")
 abline(0, 1, col = "red")   # perfect predictions fall on this line
-
-
 ```
 
+Regression of best
+:::
+
 # Discussion
+
+Our results showed a wide range in mean clutch size across populations, potentially reflecting differences in environmental conditions and ecological characteristics.
+While there were contrasting results between the GLM and RF, body size and family were consistently revealed to be the variables most associated with clutch size, whereas the contributions of other ecological and environmental variables were comparatively limited unless considered as interactive effects.
+
+The strong association between body size and clutch size is consistent with previous research (\@Meiri 2020).
+Both the GLM and RF models support the importance of body size, suggesting it may be a reliable predictor of clutch size across populations.
+While mean adult female SVL was used to represent body size in this analysis, the high correlation between average adult female weight, mean adult female SVL, or SVL at maturity suggests that any of these traits could be used for predictive modelling, expanding the potential options for non-invasive data collection methods.
 
 ::: {#tbl-comparison}
 ```{r table comparison}
