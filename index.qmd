@@ -145,7 +145,7 @@ Although these approaches have generated valuable information, their reliance on
 Non-lethal techniques such as palpation, ultrasonography, and hormonal profiling offer promising alternatives for investigating reproductive biology in lizards [@duran2026; @gilman2007].
 The application of such methods to lizards is recent, however, and the methodological approach remains underdeveloped [@gilman2007].
 An additional approach may be possible through the use of existing comparative datasets.
-Extensive compilations of morphological, ecological, and reproductive information for lizards provide an opportunity to investigate relationships between reproductive traits and environmental or ecological variables [@meiri2020, @mesquita2015].
+Extensive compilations of morphological, ecological, and reproductive information for lizards provide an opportunity to investigate relationships between reproductive traits and environmental or ecological variables [@meiri2020; @mesquita2015].
 Identifying such relationships could allow for the development of predictive models to estimate reproductive parameters such as clutch size and frequency across species.
 
 Developing reliable predictive relationships would provide an alternative approach to traditional lethal sampling methods, promoting ethical research on lizard reproductive strategies that ultimately could improve our understanding of reproductive diversity across lizards, and could contribute valuable information to species conservation and management.
@@ -166,16 +166,14 @@ To address this objective, the following research questions will be investigated
 
 ## Data
 
-The data used for this report come from [@mesquita2015] and build on the work describing lizard clutch size by [@mesquita2016] based on this same dataset, as well as a larger body of work by [@meiri2020].
-The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by [@mesquita2015] and collation from the literature.
+The data used for this report come from @mesquita2015 and build on the work describing lizard clutch size by @mesquita2016 based on this same dataset, as well as a larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
 Each row of data is a compilation of variables for a population of a particular species, with a variable number of samples per population.
 Because a large portion of the data (\~35%) were drawn from existing literature, the full set of variables is not complete for all populations.
 With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on the SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (`cm$^3$)`divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (aquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
 The word clutch is used to describe both eggs and embryos (litters).
 Distribution was derived from the latitude of the population, with tropical designation from 23.57° N to -23.57° S.
 Latitudes above and below these limits were considered temperate.
-In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate database [@karger2017] following the work of [@meiri2020].
-Based on the findings of both [@meiri2020] and [@mesquita2016], and using QGIS [@qgisgeo2026], geographic coordinates were used to extract four climatic variables for each population: mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate database [@karger2017] following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016, and using QGIS [@qgisgeo2026], geographic coordinates were used to extract four climatic variables for each population: mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ```{r exploratory data analysis - first look}
 #| include: false
@@ -296,10 +294,19 @@ All analyses were performed in R version 4.5.2 [@rcoreteam2025]. 
 
 ### **Data cleaning and manipulation**
 
-Preliminary data visualisation and manipulation were made using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei]. Variables were selected for further analyses based on their relative independence and relevance to the research questions.Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8). As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals. Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
-High correlation was found between some climatic variables, though all were retained, as per the literature [@mesquita2016; @meiri2020]. Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power. With respect to the research question, offspring size, RCM, and clutch frequency were excluded to avoid lethal research methods. Family was added in some of the models because, as illustrated by [@mesquita2016], phylogeny has a strong influence on reproductive traits. Remaining variables for analyses include: family, species, clutch size, adult female SVL, reproductive mode, foraging mode, habitat, absolute latitude, temperature seasonality, precipitation seasonality, mean annual precipitation, and mean annual temperature.
+Preliminary data visualisation and manipulation were made using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei].
+Variables were selected for further analyses based on their relative independence and relevance to the research questions.Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8).
+As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals.
+Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
+High correlation was found between some climatic variables, though all were retained, as per the literature [@mesquita2016; @meiri2020].
+Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power.
+With respect to the research question, offspring size, RCM, and clutch frequency were excluded to avoid lethal research methods.
+Family was added in some of the models because, as illustrated by [@mesquita2016], phylogeny has a strong influence on reproductive traits.
+Remaining variables for analyses include: family, species, clutch size, adult female SVL, reproductive mode, foraging mode, habitat, absolute latitude, temperature seasonality, precipitation seasonality, mean annual precipitation, and mean annual temperature.
 
-Severe imbalance within some variables has been addressed by performing merges where appropriate. Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations). A literature review of the species included in aquatic and bromelicolous habitats in our dataset were shown to exhibit scansorial tendencies for perching and navigating their habitat (\@herrmann2017, \@Rocha, \@martins2006, \@ziegler), so have been grouped with arboreal and semi-arboreal species under the habitat type ‘scansorial’.
+Severe imbalance within some variables has been addressed by performing merges where appropriate.
+Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
+A literature review of the species included in aquatic and bromelicolous habitats in our dataset were shown to exhibit scansorial tendencies for perching and navigating their habitat (\@herrmann2017, \@Rocha, \@martins2006, \@ziegler), so have been grouped with arboreal and semi-arboreal species under the habitat type ‘scansorial’.
 All other species, including saxicolous, fossorial, terrestrial, and psammophilus, were grouped under the habitat type ‘terrestrial’.
 
 Rows containing NAs in the remaining dataset were removed prior to further analyses to allow for consistency across models, leaving 686 observations across 307 species.
@@ -434,7 +441,7 @@ nrow(data_mod)                      # number of rows used - 686
 length(unique(data_mod$Species))    # number of species - 307
 ```
 
-### **Training data for GLM and random forest**
+### **Training data for GLM and RF**
 
 Generalised Linear Models (GLMs) and Random Forest (RF) models [randomForest package; @breiman] were used to investigate and predict variation in mean clutch size in relation to taxonomy, ecological, and environmental predictors.
 To facilitate comparison between the two modelling approaches, the same training and testing datasets were used for all models. 
@@ -512,7 +519,8 @@ GLMs extend linear models to non-normal data and non-constant variance while rem
 A series of Gamma models with a log link was fitted because mean clutch size is a continuous, strictly positive and right-skewed variable; the log link guarantees positive predictions and makes the effects multiplicative (each coefficient represents a proportional change in clutch size).
 Model complexity was progressively increased by incorporating ecological, climatic and taxonomic (Family) predictors.
 These models were compared against two baseline models: a null model and a model including adult female size alone.
-Additionally, three models incorporating interaction terms were developed based on hypotheses proposed by @mesquita2016. First, the hypothesis that foraging mode constrains RCM motivated the inclusion of an interaction between female body size and foraging mode, given the relationship between body size, body mass and reproductive investment.
+Additionally, three models incorporating interaction terms were developed based on hypotheses proposed by @mesquita2016.
+First, the hypothesis that foraging mode constrains RCM motivated the inclusion of an interaction between female body size and foraging mode, given the relationship between body size, body mass and reproductive investment.
 Second, the hypothesis that temperature influences reproductive mode motivated an interaction between reproductive mode and absolute latitude.
 Absolute latitude was used as a broad geographic proxy for climatic gradients.
 Finally, the hypothesis that habitat specialization constrains life-history traits motivated an interaction between habitat and reproductive mode to investigate whether the relationship between reproductive mode and clutch characteristics varies among habitat types.
@@ -834,6 +842,14 @@ model_comparison_rf[order(model_comparison_rf[, "MAE"]), ]
 
 ```
 
+# Results
+
+Summary statistics showed that mean clutch size ranged across populations from 1 - 43.4, with a median of 3, indicating that clutch size distribution is highly positively skewed, with relatively few populations exhibiting exceptionally large clutch sizes.
+The wide range in mean clutch size highlights considerable variation between populations, suggesting that it may differ due to environmental conditions or reproductive strategies.
+Notably, all of the largest clutch sizes were found in oviporous, rather than viviparous, females, suggesting a potential association between reproductive mode and clutch size.
+Similarly, the largest clutch sizes were found in sit-and-wait foragers, rather than active foragers.
+In contrast, there is no clear pattern in mean clutch size across latitudinal distributions (temperate or tropical; @fig-map). 
+
 ::: {#fig-map fig-env="figure*"}
 ```{r}
 #| label: map
@@ -845,10 +861,6 @@ Sites at which lizard data were collected, with mode of reproduction referred by
 Base map shows annual precipitation totals in mm.
 Source: [@mesquita2015; @qgisgeo2026; @karger2017]
 :::
-
-## 
-
-# Results
 
 ## Generalised Linear Models
 
@@ -864,7 +876,6 @@ The interaction between body size and foraging mode also produced a modest impro
 Despite these significant improvements in model fit, predictive performance remained relatively limited, with R² values reaching only approximately 0.21.
 Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
 Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
-
 
 ## Random Forests
 
