@@ -157,24 +157,24 @@ The main objective of this report is to investigate whether mean clutch size in 
 
 To address this objective, the following research questions will be investigated:
 
-1.  Which ecological and environmental variables are associated with variation in mean clutch size in lizards?
+1.  Which taxonomic, ecological, and environmental variables are associated with variation in mean clutch size in lizards, and to what extent?
 
-2.  To what extent do taxonomy, environmental, and ecological variables explain variation in mean clutch size?
-
-3.  Which combination of explanatory variables and statistical modelling approach provides the most suitable model for predicting mean clutch size?
+2.  Which combination of explanatory variables and statistical modelling approach provides the most suitable model for predicting mean clutch size?
 
 # Material and Methods
 
 ## Data
 
-The data used for this report come from @mesquita2015 and build on the work describing lizard clutch size by @mesquita2016 based on this same dataset, as well as a larger body of work by @meiri2020. The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
+The data used for this report come from @mesquita2015 and build on the work describing lizard clutch size by @mesquita2016 based on this same dataset, as well as a larger body of work by @meiri2020.
+The dataset contains life-history data for 335 lizard species across multiple populations, obtained through a mix of direct collection by @mesquita2015 and collation from the literature.
 Each row of data is a compilation of variables for a population of a particular species, with a variable number of samples per population.
 Because a large portion of the data (\~35%) were drawn from existing literature, the full set of variables is not complete for all populations.
-With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on the SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos (`cm$^3$)`divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (aquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
+With that in mind, the following variables were described for each population: adult female mass (g), adult female snout-vent length (SVL, mm), female SVL at maturity (based on the SVL of smallest reproductive female), offspring SVL (based on hatchling size or smallest individual in the population), clutch or litter size (mean number of offspring per clutch or litter for all reproductive females in the population), number of broods per year, clutch frequency (single or multiple brooded), relative clutch or litter mass (RCM, total volume or weight of eggs or embryos ($cm^3$) divided by adult female mass (g)), reproductive mode (oviparous or viviparous), foraging mode (sit-and- wait or active), distribution (tropical or temperate), and preferred habitat type (aquatic, arboreal, bromelicolous, fossorial, psammophilous, saxicolous, semiarboreal, or terrestrial).
 The word clutch is used to describe both eggs and embryos (litters).
 Distribution was derived from the latitude of the population, with tropical designation from 23.57° N to -23.57° S.
 Latitudes above and below these limits were considered temperate.
-In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate database [@karger2017] following the work of @meiri2020. Based on the findings of both @meiri2020 and @mesquita2016, and using QGIS [@qgisgeo2026], geographic coordinates were used to extract four climatic variables for each population: mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
+In order to assess environmental conditions for each population, climate data were obtained from the CHELSA climate database [@karger2017] following the work of @meiri2020.
+Based on the findings of both @meiri2020 and @mesquita2016, and using QGIS [@qgisgeo2026], geographic coordinates were used to extract four climatic variables for each population: mean annual temperature (BIO1), total annual precipitation (BIO12), temperature seasonality (BIO4), and precipitation seasonality (BIO15).
 
 ```{r exploratory data analysis - first look}
 #| include: false
@@ -293,24 +293,24 @@ lizard %>%
 
 All analyses were performed in R version 4.5.2 [@rcoreteam2025]. 
 
-
 ### **Data cleaning and manipulation**
 
-Preliminary data visualisation and manipulation were made using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei].
+Preliminary data visualisation and manipulation were performed using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei].
 Variables were selected for further analyses based on their relative independence and relevance to the research questions.Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8).
 As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals.
-Log-transformed adult female SVL will henceforth be referred to as ‘size’.
-Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
+Log-transformed adult female SVL will henceforth be referred to as ‘body size’.
+Distribution and longitude were removed due to dependence with latitude, which was transformed to absolute latitude for analytic suitability.
 High correlation was found between some climatic variables, though all were retained, as per the literature [@mesquita2016; @meiri2020].
 Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power.
 With respect to the research question, offspring size, RCM, and clutch frequency were excluded to avoid lethal research methods.
 Family was added in some of the models because, as illustrated by [@mesquita2016], phylogeny has a strong influence on reproductive traits.
 Remaining variables for analyses include: family, species, clutch size, adult female SVL, reproductive mode, foraging mode, habitat, absolute latitude, temperature seasonality, precipitation seasonality, mean annual precipitation, and mean annual temperature.
 
-Severe imbalance within some variables has been addressed by performing merges where appropriate.
-Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
-A literature review of the species included in aquatic and bromelicolous habitats in our dataset were shown to exhibit scansorial tendencies for perching and navigating their habitat (\@herrmann2017, \@Rocha, \@martins2006, \@ziegler), so have been grouped with arboreal and semi-arboreal species under the habitat type ‘scansorial’.
+Severe imbalance within preferred habitat type was addressed by performing merges where appropriate.
+Following [@meiri2020], two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
+A literature review of the species included in aquatic and bromelicolous habitats in our dataset showed that they exhibit scansorial tendencies for perching and navigating their habitat [@herrmann2017; @rocha1999; @martins2006; @ziegler2019], so they were grouped with arboreal and semi-arboreal species under the habitat type ‘scansorial’.
 All other species, including saxicolous, fossorial, terrestrial, and psammophilus, were grouped under the habitat type ‘terrestrial’.
+Hierarchical agglomerative clustering (HAC) was performed to explore potential suitability of this grouping, using Euclidean distance to measure dissimilarity between observations and Ward's minimum variance method to form clusters. 
 
 Rows containing NAs in the remaining dataset were removed prior to further analyses to allow for consistency across models, leaving 686 observations across 307 species.
 
@@ -446,20 +446,21 @@ length(unique(data_mod$Species))    # number of species - 307
 
 ### **Training data for GLM and RF**
 
-Generalised Linear Models (GLMs) and Random Forest (RF) models [randomForest package; @breiman] were used to investigate and predict variation in mean clutch size in relation to taxonomy, ecological, and environmental predictors.
-To facilitate comparison between the two modelling approaches, the same training and testing datasets were used for all models. 
+Generalised Linear Models (GLMs) and Random Forest (RF) models [randomForest package; @breiman] were used to investigate and predict variation in mean clutch size in relation to taxonomic, ecological, and environmental predictors.
+To facilitate comparison between the two modelling approaches, the same training and testing datasets were used for all models.
+ 
 
 Due to the imbalanced nature of the dataset and the high number of singleton species, data were partitioned at the species level, ensuring that all observations of a given species were placed in either the training or testing dataset.
 Because the dataset contains several families represented by a small number of species, the partitioning was additionally stratified by family.
 For families containing two or more species, approximately 75% of species were randomly allocated to the training dataset, with at least one species retained in the testing dataset.
 This allowed the training and testing datasets to be roughly split 75:25%, respectively, allowing model performance to be evaluated on previously unseen species while retaining representation of the same families in both datasets.
 Consequently, the models were not evaluated on entirely new families, limiting the models’ ability to generalise predictions to previously unobserved taxonomic groups.
-This is a limitation, but could likely be improved with a more robust dataset or with the inclusion of phylogenetic analyses such as in [@mesquita2016] and [@meiri2020].
+This is a limitation, but could likely be improved with a more robust dataset or with the inclusion of phylogenetic analyses such as in @mesquita2016 and @meiri2020.
 These additional analyses were outside of the scope of this report.
  
 
-Predictors were broadly split into environmental predictors (mean annual temperature, annual precipitation, precipitation seasonality, temperature seasonality, and absolute latitude), ecological predictors (size, reproductive mode, foraging strategy, and preferred habitat), ecological predictors including family, and a combined set of predictors including taxonomy, environmental, and ecological variables.
-Comparing these predictors allowed for the assessment of relative contributions of environmental and ecological variables to variation in clutch size, as well as whether including taxonomic family improved model performance. 
+Predictors were broadly split into environmental predictors (mean annual temperature, annual precipitation, precipitation seasonality, temperature seasonality, and absolute latitude), ecological predictors (body size, reproductive mode, foraging strategy, and preferred habitat), ecological predictors including family, and a combined set of predictors including taxonomy, environmental, and ecological variables.
+Comparing these predictors allowed for the assessment of relative contributions of environmental and ecological variables to variation in clutch size, as well as whether including family improved model performance. 
 
 Model performance was evaluated using 10-fold cross-validation with the caret package [@kuhn2008], with folds grouped by species.
 Consequently, observations belonging to the same species were kept within the same fold, ensuring that cross-validation evaluated model performance on species not included in the corresponding training fold.
@@ -513,15 +514,13 @@ params_CV <- trainControl(method = "cv", index = species_folds, verboseIter = FA
 
 ```
 
------- text checked to here ——–
-
 ### **Generalised Linear Models**
 
 GLMs extend linear models to non-normal data and non-constant variance while remaining compatible with traditional linear modelling and ANOVA [@guisan2002], which makes them a simple and effective tool for predicting the clutch size of new females from variables that can be measured without dissection.
 
 A series of Gamma models with a log link was fitted because mean clutch size is a continuous, strictly positive and right-skewed variable; the log link guarantees positive predictions and makes the effects multiplicative (each coefficient represents a proportional change in clutch size).
-Model complexity was progressively increased by incorporating ecological, climatic and taxonomic (Family) predictors.
-These models were compared against two baseline models: a null model and a model including adult female size alone.
+Model complexity was progressively increased by incorporating ecological, climatic and taxonomic (family) predictors.
+These models were compared against two baseline models: a null model and a model including body size alone.
 Additionally, three models incorporating interaction terms were developed based on hypotheses proposed by @mesquita2016.
 First, the hypothesis that foraging mode constrains RCM motivated the inclusion of an interaction between female body size and foraging mode, given the relationship between body size, body mass and reproductive investment.
 Second, the hypothesis that temperature influences reproductive mode motivated an interaction between reproductive mode and absolute latitude.
@@ -529,7 +528,7 @@ Absolute latitude was used as a broad geographic proxy for climatic gradients.
 Finally, the hypothesis that habitat specialization constrains life-history traits motivated an interaction between habitat and reproductive mode to investigate whether the relationship between reproductive mode and clutch characteristics varies among habitat types.
 
 The nested Gamma GLMs were compared using analysis of deviance with F-tests to assess whether the addition of predictors significantly improved model fit.
-This approach accounts for the estimated dispersion parameter of the Gamma models.
+This approach accounted for the estimated dispersion parameter of the Gamma models.
 
 To assess the predictive performance of the models, the general training procedure was adapted for GLM cross-validation.
 Because some families represented by only one or two species in the training dataset could be absent from the fitting subset of a given fold, the GLM could encounter previously unseen family levels when predicting the held-out observations.
@@ -677,6 +676,7 @@ anova(fits$eco_clim,     fits$hab_x_repro,    test = "F")    # adding habitat x 
 ```
 
 ```{r plot comparision GML}
+#| include: false
 
 res <- results[order(results$MAE, decreasing = TRUE), ]
 
@@ -695,7 +695,7 @@ Random forest models can also be used to model non-linear relationships and inte
 This makes them a useful approach to determine which of a large set of environmental and ecological variables are most informative for predicting mean clutch size.
 
 RF regression models were fitted using the caret package in R [@kuhn2008] to evaluate the relative importance of environmental and ecological predictors in explaining variation in mean clutch size, and to assess their predictive performance.
-Five models were fitted, testing different combinations of explanatory variables: 1) environmental predictors, 2) ecological predictors, 3) ecological predictors and family, 4) a combination of the environmental, ecological, and taxonomic predictors, and 5) size and family.
+Five models were fitted, testing different combinations of explanatory variables: 1) environmental predictors, 2) ecological predictors, 3) ecological predictors and family, 4) a combination of the environmental, ecological, and taxonomic predictors, and 5) body size and family.
 All RF models were fitted using a fixed random seed to ensure reproducibility, with 500 trees per forest.
 10-fold cross-validation was used within the training dataset to tune model parameters (mtry) by minimising RMSE.
 Final model performance was then evaluated using predictions from an independent test dataset that was not used during model fitting or tuning.
@@ -856,19 +856,16 @@ model_comparison_rf[order(model_comparison_rf[, "MAE"]), ]
 
 ```
 
-### Comparision
+### Comparison
 
 To compare the predictive performance of the two modelling approaches, a selection of the best-performing GLMs, identified through cross-validation, was refitted using the complete training dataset.
 Their predictive performance was then evaluated on the independent test dataset, using the same training and test partitions as the Random Forest models.
-Pairwise
+Pairwise comparisons of model performance on the top models were conducted using paired Wilcoxon tests on the absolute prediction errors for each observation, with p-values adjusted for multiple comparisons using the Holm method.
 
 # Results
 
-
-=======
-Summary statistics showed that mean clutch size ranged across populations from 1 - 43.4, with a median of 3, indicating that clutch size distribution is highly positively skewed, with relatively few populations exhibiting exceptionally large clutch sizes.
-The wide range in mean clutch size highlights considerable variation between populations, suggesting that it may differ due to environmental conditions or reproductive strategies.
-Notably, all of the largest clutch sizes were found in oviporous, rather than viviparous, females, suggesting a potential association between reproductive mode and clutch size.
+Summary statistics showed that mean clutch size ranged across populations from 1 to 43.4, with a median of 3, indicating that clutch size distribution is highly positively skewed, with relatively few populations exhibiting exceptionally large clutch sizes.
+Notably, all of the largest clutch sizes were found in oviporous, rather than viviparous, females.
 Similarly, the largest clutch sizes were found in sit-and-wait foragers, rather than active foragers.
 In contrast, there is no clear pattern in mean clutch size across latitudinal distributions (temperate or tropical; @fig-map). 
 
@@ -886,43 +883,44 @@ Source: [@mesquita2015; @qgisgeo2026; @karger2017]
 
 ## Generalised Linear Models
 
-The size-and-Family model showed the best overall predictive performance, achieving the lowest MAE (1.46) compared with the null model (2.06), corresponding to an approximately 29.1% reduction in average prediction error.
-Among the models excluding Family, the size-by-foraging-mode interaction performed best in terms of MAE (1.79), although it did not outperform the simpler size-only model according to RMSE and $R^2$.
+Based on cross-validation, the body size-and-family model showed the best overall predictive performance, achieving the lowest MAE (1.46) compared with the null model (2.06), corresponding to an approximately 29.1% reduction in average prediction error.
+Among the models excluding family, the body size-by-foraging-mode interaction performed best in terms of MAE (1.79), although it did not outperform the simpler body size-only model based on RMSE and $R^2$ (3.05 and 0.17 compared to 2.95 and 0.21, respectively).
+On the other hand, the other interactions had relatively low performance on the cross-validation test.
 
-The ANOVA comparisons further highlighted the importance of adult female body size and taxonomic Family.
-Adding body size significantly improved model fit compared with the null model $(F = 158.92, p < 0.001)$, while including Family resulted in a substantial additional reduction in deviance $(F = 13.98, p < 0.001)$.
-In contrast, the addition of reproductive mode, foraging mode and habitat did not significantly improve the size-only model.
-Climatic variables significantly improved the ecological model $(F = 8.16, p < 0.001)$, although their contribution was considerably smaller when Family was already included $(F = 2.72, p = 0.029)$.
+The ANOVA comparisons further highlighted the importance of adult female body size and family.
+Adding body size significantly improved model fit compared with the null model $(F = 158.92, p < 0.001)$, while including family resulted in a substantial additional reduction in deviance $(F = 13.98, p < 0.001)$.
+In contrast, the addition of reproductive mode, foraging mode and habitat did not significantly improve the body size-only model.
+Climatic variables significantly improved the ecological model $(F = 8.16, p < 0.001)$, although their contribution was considerably smaller when family was already included $(F = 2.72, p = 0.029)$.
 The interaction between body size and foraging mode also produced a modest improvement in model fit $(F = 3.99, p = 0.046)$, whereas the interactions involving reproductive mode and latitude or habitat were not significant at the 0.05 level.
 
-Despite these significant improvements in model fit, predictive performance remained relatively limited, with R² values reaching only approximately 0.21.
-Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
 Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
 
 ## Random Forests
 
-The random forest models showed that a combination of environmental, ecological and taxonomic (family) variables was best able to predict mean clutch size in a population (\@tbl-comparison; MAE = 1.37, R\^2 = 0.44).
-The model containing ecological variables and family was the next best (MAE = 1.38, R\^2 = 0.41), and the model containing size and family, identified as the best combination of variables by the GLM models, was third best for random forest (MAE = 1.64, R\^2 = 0.35).
-The model including ecological variables but no family was worse at predicting clutch size, and the model with only environmental variables was worst of all (\@tbl-comparison).
-Overall, similarly to the GLMs, the predictive performance of even the best model is relatively low (R2 = 0.44). 
+The random forest models showed that a combination of environmental, ecological and taxonomic (family) variables was best able to predict mean clutch size in a population (@tbl-comparison; MAE = 1.37, $R^2$ = 0.44).
+The model containing ecological variables and family was the next best (MAE = 1.38, $R^2$ = 0.41), and the model containing body size and family, identified as the best combination of variables by the GLM models, was third best for random forest (MAE = 1.64, $R^2$ = 0.35).
+The model including ecological variables but no family was worse at predicting clutch size, and the model with only environmental variables was worst of all (@tbl-comparison).
+Overall, similarly to the GLMs, the predictive performance of even the best model is relatively low ($R^2$ = 0.44). 
 
-Among the environmental variables, annual precipitation had the highest variable importance (100), although environmental variables collectively had limited predictive power (MAE = 1.93; R2 = 0.13).
-Among the ecological variables, size had the highest variable importance (100), consistent with the results of the GLMs.
-This prompted the development of an additional model containing only size and family.
+Among the environmental variables, annual precipitation had the highest variable importance (100), although environmental variables collectively had limited predictive power (MAE = 1.93; $R^2$ = 0.13).
+Among the ecological variables, body size had the highest variable importance (100), consistent with the results of the GLMs.
+This prompted the development of an additional model containing only body size and family.
 Because the varImp() function assesses the importance of individual levels of categorical predictors separately, the importance scores for family can be interpreted at the level of individual family categories rather than as an overall measure of family importance.
-In the size-family model, while the most influential predictor was size (100), within family, Iguanidae had the highest relative importance (30.64), followed by Phrynosomatidae (20.74), Dactyloidae (11.81), and Polychrotidae (11.21).
-Overall, these results echo what was found in the GLMs, namely that size and taxonomy affect clutch size, and environmental variables have a small effect. 
+In the body size-family model, while the most influential predictor was body size (100), within family, Iguanidae had the highest relative importance (30.64), followed by Phrynosomatidae (20.74), Dactyloidae (11.81), and Polychrotidae (11.21).
+Overall, these results echo what was found in the GLMs, namely that body size and taxonomy affect clutch size, and environmental variables have a small effect.
+ 
 
 ### Comparison
 
-A comparison of the GLM and RF models showed that the best-performing GLMs had lower prediction errors than the RF models (\@tbl-comparison).
-The combined GLM and RF models, however,  were not significantly different in their predictive performance (Holm-adjusted p = 1; \@tbl-pairwise).
-The three best GLM models, combining 1) environmental, ecological, and taxonomic variables, 2) size and taxonomy, and 3) ecological variables and taxonomy were also not significantly different from one another (all Holm-adjusted p \>/= 0.705; \@tbl-pairwise).
-Therefore, the GLM model incorporating size and family was selected as the best of these similarly performing models, as it achieved comparable predictive performance using fewer variables (\@eq-glm-best).
-$$ log(Clutchsize) = \beta_0 + \beta_1(SVL) + \beta_2(Family) + \epsilon $$
+After refitting the best GLMs with the whole training data, comparison with RF models showed that the best-performing GLMs had lower prediction errors than the RF models (@tbl-comparison).
+The combined GLM and RF models, however,  were not significantly different in their predictive performance (Holm-adjusted p = 1; @tbl-pairwise).
+The three best GLM models, combining 1) environmental, ecological, and taxonomic variables, 2) body size and taxonomy, and 3) ecological variables and taxonomy were also not significantly different from one another (all Holm-adjusted $p \geq 0.705$; @tbl-pairwise).
+Therefore, the GLM model incorporating body size and family was selected as the best of these similarly performing models (\@fig-performance), as it achieved comparable predictive performance, an RMSE of 1.82, $R^2$ of 0.49 and MAE of 1.31 as shown in (@tbl-comparison), while using fewer variables (@eq-glm-best),
 
-The best GLM model, incorporating size and family, was compared with a GLM model containing size alone.
-The difference in predictive performance was statistically significantly (Holm-adjusted p \< 0.005), indicating that including family improved model predictions.
+$\log(u_{i}) = \beta_0 + \beta_1 \log(SVL_i) + \sum_j \beta_j Family_{ij}$
+
+The best GLM model, incorporating body size and family, was compared with a GLM model containing body size alone.
+The difference in predictive performance was statistically significant (Holm-adjusted p \< 0.005), indicating that including family improved model predictions.
 
 ```{r comparing models }
 
@@ -1031,7 +1029,6 @@ data.frame(
 top_models
 ```
 
-
 ```{r }
 
 glm_combined      <- fit_glm(all_vars)
@@ -1046,7 +1043,7 @@ abline(0, 1, col = "red")   # perfect predictions fall on this line
 ```
 
 # Discussion
-=======
+
 ::: {#tbl-comparison}
 ```{r table comparison}
 #| label: comparison table
