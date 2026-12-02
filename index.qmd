@@ -296,23 +296,11 @@ All analyses were performed in R version 4.5.2 [@rcoreteam2025]. 
 
 ### **Data cleaning and manipulation**
 
-Preliminary data visualisation and manipulation were made using the tidyverse package [@wickham2019].
-Correlation was investigated using the corrplot package [@wei].
-Variables were selected for further analyses based on their relative independence and relevance to the research questions.
-Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8).
-As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals.
-Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
-High correlation was found between some climatic variables, though all were retained, as per the literature [@mesquita2016; @meiri2020].
-Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power.
-With respect to the research question, offspring size, RCM, and clutch frequency were excluded to avoid lethal research methods.
-Family was added in some of the models because, as illustrated by [@mesquita2016], phylogeny has a strong influence on reproductive traits.
-Remaining variables for analyses include: family, species, clutch size, adult female SVL, reproductive mode, foraging mode, habitat, absolute latitude, temperature seasonality, precipitation seasonality, mean annual precipitation, and mean annual temperature.
+Preliminary data visualisation and manipulation were made using the tidyverse package [@wickham2019].Correlation was investigated using the corrplot package [@wei]. Variables were selected for further analyses based on their relative independence and relevance to the research questions.Adult female SVL, SVL at maturity, and adult female mass were found to be highly correlated (\|r\| $\ge$ 0.8). As adult female SVL had the most complete dataset, it was retained and log-transformed to account for biological scaling and to reduce the disproportionate influence of very large individuals. Distribution and longitude were removed due to dependence with latitude, and latitude was transformed to absolute latitude for analytic suitability.
+High correlation was found between some climatic variables, though all were retained, as per the literature [@mesquita2016; @meiri2020]. Variables related to population, data source, sample size and standard deviation were removed, though we note the impact that such a mixed dataset may have on overall statistical power. With respect to the research question, offspring size, RCM, and clutch frequency were excluded to avoid lethal research methods. Family was added in some of the models because, as illustrated by [@mesquita2016], phylogeny has a strong influence on reproductive traits. Remaining variables for analyses include: family, species, clutch size, adult female SVL, reproductive mode, foraging mode, habitat, absolute latitude, temperature seasonality, precipitation seasonality, mean annual precipitation, and mean annual temperature.
 
-Severe imbalance within preferred habitat type was addressed by performing merges where appropriate.
-Following [@meiri2020], two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations).
-A literature review of the species included in aquatic and bromelicolous habitats in our dataset showed that they exhibit scansorial tendencies for perching and navigating their habitat [@herrmann2017; @rocha1999; @martins2006; @ziegler2019], so have been grouped with arboreal and semi-arboreal species under the habitat type ‘scansorial’.
+Severe imbalance within some variables has been addressed by performing merges where appropriate. Following \@Meiri2020, two ecologically distinct habitat categories were created: terrestrial for land-adapted species, and scansorial for species with climbing adaptations (and related reproductive limitations). A literature review of the species included in aquatic and bromelicolous habitats in our dataset were shown to exhibit scansorial tendencies for perching and navigating their habitat (\@herrmann2017, \@Rocha, \@martins2006, \@ziegler), so have been grouped with arboreal and semi-arboreal species under the habitat type ‘scansorial’.
 All other species, including saxicolous, fossorial, terrestrial, and psammophilus, were grouped under the habitat type ‘terrestrial’.
-Hierarchical agglomerative clustering (HAC) was performed to explore potential suitability of this grouping, using euclidean distance to measure dissimilarity between observations and Ward's minimum variance method to form clusters. 
 
 Rows containing NAs in the remaining dataset were removed prior to further analyses to allow for consistency across models, leaving 686 observations across 307 species.
 
@@ -360,22 +348,75 @@ habitat_scaled <- scale(habitat_matrix)
 habitat_dist <- dist(
   habitat_scaled)
 
-#HAC
-result_HAC <- hclust(
-  habitat_dist,
-  method = "ward.D2")
+#compare linkage methods
+result_HAC_ward <- hclust(habitat_dist, method = "ward.D2")
+result_HAC_single <- hclust(habitat_dist, method = "single")
+result_HAC_complete <- hclust(habitat_dist, method = "complete")
+result_HAC_average <- hclust(habitat_dist, method = "average")
 
+#compare dendrograms
 plot(
-  result_HAC,
-  main = "Hierarchical clustering of lizard habitats",
+  result_HAC_ward,
+  main = "Hierarchical clustering of lizard habitats - Ward linkage",
   xlab = "Habitat type",
   ylab = "Dissimilarity")
 
-rect.hclust(result_HAC, k = 3, border = "red")
+plot(
+  result_HAC_single,
+  main = "Hierarchical clustering of lizard habitats - Single linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity")
 
-#HAC as an exploratory analyses to test if the habitat grouping is reflected with the other lizard variables shows that joining clusters 1 and 2 give us our first grouping 'scansorial', and cluster 3 is our second grouping 'terrestrial'. These results, within the ecological context and information from the literature, support the decision to merge habitats.
+plot(
+  result_HAC_complete,
+  main = "Hierarchical clustering of lizard habitats - Complete linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity")
 
-# Merging habitat categories
+plot(
+  result_HAC_average,
+  main = "Hierarchical clustering of lizard habitats - Average linkage",
+  xlab = "Habitat type",
+  ylab = "Dissimilarity")
+
+
+plot(result_HAC_ward,
+     main = "Ward linkage - 3 clusters",
+     xlab = "Habitat type",
+     ylab = "Dissimilarity")
+
+rect.hclust(result_HAC_ward, k = 3, border = "red")
+
+#assign three clusters (cluster no. chosen due to visual interpretation and ecological grouping)
+habitat_clusters <- cutree(
+  result_HAC_ward,
+  k = 3)
+
+#add cluster membership
+habitat_groups <- habitat_means %>%
+  mutate(
+    Cluster = factor(habitat_clusters[habitat])
+  )
+
+#examine habitat membership
+habitat_groups %>%
+  select(habitat, Cluster) %>%
+  arrange(Cluster)
+
+#HAC as an exploratory analyses to test if the habitat grouping is reflected with the other lizard variables shows that joining clusters 1 and 3 give us our first grouping 'scansorial', and cluster 2 is our second grouping 'terrestrial'. These results, though weak, fit within the ecological context and information from the literature, and may support the decision to merge habitats.
+
+#examine average traits across clusters
+habitat_groups %>%
+  group_by(Cluster) %>%
+  summarise(
+    n = n(),
+    across(where(is.numeric), mean),
+    .groups = "drop"
+  )
+
+#interestingly, there is a large difference in clutch size between clusters 1 and 3, but similarities with precipitation seasonality and mean annual temperature. we note that cluster 3 includes only a small number of total observations, and will allow our further analyses to explore such relationships.
+
+#merge habitat categories
 lizard_merged <- lizard_pred %>%
   mutate(
     habitat = case_when(
@@ -553,12 +594,16 @@ for (model_name in names(formulas)) {
   pred[pred_df$row] <- pred_df$pred
   cv_preds[[model_name]] <- pred
 
+  # Calculate metrics using caret
+  metrics <- caret::postResample(
+    pred = pred,
+    obs = train_clutch$clutch
+  )
+
   results <- rbind(results, data.frame(
-    model = model_name,
-    MAE   = mean(abs(train_clutch$clutch - pred)),          # average error in eggs/young
-    RMSE  = sqrt(mean((train_clutch$clutch - pred)^2)),     # penalises big errors more
-    Rsquared    = cor(train_clutch$clutch, pred)^2                # predicted vs observed
-  ))
+  model = model_name,
+  t(metrics)
+))
 }
 
 results[order(results$MAE), ]
@@ -819,6 +864,7 @@ The interaction between body size and foraging mode also produced a modest impro
 Despite these significant improvements in model fit, predictive performance remained relatively limited, with R² values reaching only approximately 0.21.
 Moreover, adding ecological, climatic and interaction terms did not consistently improve cross-validated predictions.
 Overall, these results suggest that adult female body size and taxonomic differences among families account for important variation in clutch size, while the additional predictors provide comparatively limited gains in predictive accuracy.
+
 
 ## Random Forests
 
