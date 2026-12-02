@@ -1031,19 +1031,22 @@ data.frame(
 top_models
 ```
 
+::: {#fig-performance}
+```{r best-model-performance}
 
-```{r }
+glm_best_simple      <- glm(clutch ~ log_svl + Family, family = Gamma(link = log), data = train_clutch)
+glm_best_simple_pred <- predict(glm_best_simple, newdata = test_clutch, type = "response")
 
-glm_combined      <- fit_glm(all_vars)
-glm_combined_pred <- predict(glm_combined, newdata = test_clutch, type = "response")
-
-plot(test_clutch$clutch, glm_combined_pred,
+plot(test_clutch$clutch, glm_best_simple_pred,
      xlab = "Observed clutch size", ylab = "Predicted clutch size",
-     main = "Test set predictions: GLM_Combined")
+     main = "Test set predictions: GLM_best_simple")
 abline(0, 1, col = "red")   # perfect predictions fall on this line
 
 
 ```
+
+Observed and predicted mean clutch size on the test set for the selected GLM (body size and family). The red line shows perfect prediction.
+:::
 
 # Discussion
 =======
